@@ -1,1 +1,332 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Xác Định Vị Trí Và Tọa Độ Từ Hình Ảnh</title>
+    <script src="https://cdn.jsdelivr.net/npm/exif-js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.3/dist/heic2any.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 650px;
+            margin: 40px auto;
+            padding: 20px;
+            background-color: #f4f7f6;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        h2 {
+            color: #333;
+            text-align: center;
+        }
+        /* ===== BẢNG CẢNH BÁO ===== */
+        .notice-box {
+            background-color: #fff3cd;
+            border-left: 6px solid #ffc107;
+            padding: 15px 18px;
+            margin-bottom: 25px;
+            border-radius: 4px;
+            color: #856404;
+            font-size: 15px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        .notice-box p {
+            margin: 0 0 6px 0;
+        }
+        .notice-box .title {
+            font-weight: bold;
+            font-size: 16px;
+        }
+        .notice-box .highlight {
+            font-weight: bold;
+            text-decoration: underline;
+        }
+        .notice-box .step {
+            background: #ffffffb3;
+            padding: 5px 10px;
+            border-radius: 4px;
+            display: inline-block;
+            margin-top: 4px;
+        }
+        .upload-section {
+            border: 2px dashed #bbb;
+            padding: 20px;
+            text-align: center;
+            background-color: #fff;
+            cursor: pointer;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+        #preview {
+            max-width: 100%;
+            max-height: 300px;
+            display: none;
+            margin: 15px auto;
+            border-radius: 5px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .result-box {
+            background-color: #fff;
+            padding: 15px;
+            border-radius: 5px;
+            border-left: 5px solid #2196F3;
+            display: none;
+            margin-bottom: 20px;
+        }
+        .copy-container {
+            display: flex;
+            margin: 10px 0 20px 0;
+            gap: 10px;
+        }
+        .copy-input {
+            flex: 1;
+            padding: 8px 12px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 14px;
+            background-color: #f9f9f9;
+            font-family: monospace;
+        }
+        .btn-action {
+            padding: 8px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+        .btn-copy {
+            background-color: #008CBA;
+            color: white;
+        }
+        .btn-copy:hover {
+            background-color: #007399;
+        }
+        .maps-buttons-container {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+        .btn-maps {
+            display: inline-block;
+            color: white;
+            padding: 12px 20px;
+            text-decoration: none;
+            font-weight: bold;
+            border-radius: 5px;
+            text-align: center;
+            transition: opacity 0.3s;
+            min-width: 160px;
+        }
+        .btn-maps:hover {
+            opacity: 0.9;
+        }
+        .btn-google {
+            background-color: #4CAF50; /* Giữ nguyên màu xanh lá */
+        }
+        .btn-apple {
+            background-color: #007AFF; /* ĐỔI THÀNH MÀU XANH DƯƠNG SÁNG, KHÁC XANH LÁ */
+        }
+        .error {
+            color: red;
+            font-weight: bold;
+        }
+        .loading {
+            color: #ff9800;
+            font-weight: bold;
+            text-align: center;
+            display: none;
+            margin-bottom: 15px;
+        }
+        .ios-tip {
+            background: #e8f0fe;
+            border-radius: 6px;
+            padding: 12px;
+            margin-top: 15px;
+            font-size: 14px;
+            border: 1px solid #c5d8f0;
+        }
+        .ios-tip strong {
+            color: #0050b3;
+        }
+        /* ==== THÊM STYLE CHO CHÂN TRANG ==== */
+        .footer {
+            text-align: center;
+            margin-top: 35px;
+            padding-top: 15px;
+            border-top: 1px solid #ddd;
+            color: #888;
+            font-size: 14px;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
 
+    <h2>Xác Định Vị Trí Và Tọa Độ Từ Hình Ảnh</h2>
+
+    <!-- ===== BẢNG CẢNH BÁO ===== -->
+    <div class="notice-box">
+        <p class="title">⚠️ LƯU Ý QUAN TRỌNG</p>
+        <p>
+            🔹 <span class="highlight">Chỉ ảnh gốc chụp trực tiếp mới có tọa độ.</span> Ảnh nhận qua Zalo, Messenger, Facebook sẽ bị xóa sạch GPS.
+        </p>
+        <p style="margin-top:8px;">
+            📱 <strong>Khi chọn ảnh trên iPhone:</strong> 
+            Hãy nhìn vào góc dưới bên trái màn hình, 
+            <span style="background: #d4edda; padding: 2px 6px; border-radius: 3px; font-weight:bold;">NHẤN VÀO "TÙY CHỌN" (Options)</span> 
+            và <strong>BẬT "Tất cả dữ liệu ảnh" (All Photos Data)</strong> lên.
+            <br>
+            <span style="font-size:13px; color:#666;">✅ Nếu làm đúng, ảnh sẽ được giữ nguyên tọa độ. Nếu không bật, iOS sẽ tự động xóa GPS.</span>
+        </p>
+        <p style="font-size:13px; background:#e2e3e5; padding: 4px 8px; border-radius:4px; margin-top:6px;">
+            💡 Mẹo: Nếu thao tác trên quá khó, bạn có thể chọn ảnh qua thẻ <strong>"Tệp" (Files)</strong> thay vì "Thư viện ảnh" để đảm bảo giữ dữ liệu.
+        </p>
+    </div>
+
+    <div class="upload-section" onclick="document.getElementById('fileInput').click()">
+        <p>📁 Nhấp vào đây để chọn ảnh gốc (Hỗ trợ JPG, PNG, HEIC...)</p>
+        <input type="file" id="fileInput" accept="image/*, .heic, .HEIC" style="display:none">
+    </div>
+
+    <div id="loadingStatus" class="loading">⏳ Đang xử lý và chuyển đổi định dạng ảnh iPhone (HEIC)... Vui lòng đợi.</div>
+
+    <img id="preview" alt="Xem trước ảnh">
+
+    <div id="result" class="result-box">
+        <!-- Kết quả sẽ hiển thị ở đây -->
+    </div>
+
+    <!-- ===== CHÂN TRANG ===== -->
+    <div class="footer">
+        Created by Minh Nhựt
+    </div>
+
+    <script>
+        document.getElementById('fileInput').addEventListener('change', async function(e) {
+            let file = e.target.files[0];
+            if (!file) return;
+
+            const loadingStatus = document.getElementById('loadingStatus');
+            const resultBox = document.getElementById('result');
+            const preview = document.getElementById('preview');
+
+            loadingStatus.style.display = 'none';
+            resultBox.style.display = 'none';
+            preview.style.display = 'none';
+
+            const fileName = file.name.toLowerCase();
+            let fileToReadExif = file;
+
+            // Xử lý file HEIC
+            if (fileName.endsWith('.heic') || file.type === 'image/heic') {
+                loadingStatus.style.display = 'block';
+                try {
+                    const convertedBlob = await heic2any({
+                        blob: file,
+                        toType: "image/jpeg",
+                        quality: 0.8
+                    });
+                    
+                    fileToReadExif = new File([convertedBlob], "converted.jpg", { type: "image/jpeg" });
+                    preview.src = URL.createObjectURL(convertedBlob);
+                    preview.style.display = 'block';
+                } catch (error) {
+                    console.error("Lỗi chuyển đổi HEIC:", error);
+                    loadingStatus.style.display = 'none';
+                    resultBox.innerHTML = `<p class="error">Lỗi khi xử lý tệp HEIC của iPhone. Vui lòng kiểm tra lại file.</p>`;
+                    resultBox.style.display = 'block';
+                    return;
+                }
+                loadingStatus.style.display = 'none';
+            } else {
+                // Xử lý file JPG/PNG thường
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    preview.src = event.target.result;
+                    preview.style.display = 'block';
+                }
+                reader.readAsDataURL(file);
+            }
+
+            // Đọc dữ liệu EXIF
+            EXIF.getData(fileToReadExif, function() {
+                const latData = EXIF.getTag(this, "GPSLatitude");
+                const latRef = EXIF.getTag(this, "GPSLatitudeRef");
+                const lngData = EXIF.getTag(this, "GPSLongitude");
+                const lngRef = EXIF.getTag(this, "GPSLongitudeRef");
+
+                if (latData && lngData && latRef && lngRef) {
+                    const latitude = convertDMSToDD(latData[0], latData[1], latData[2], latRef);
+                    const longitude = convertDMSToDD(lngData[0], lngData[1], lngData[2], lngRef);
+                    
+                    const combinedCoordinates = `${latitude.toFixed(14)},${longitude.toFixed(14)}`;
+                    
+                    const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${combinedCoordinates}`;
+                    const appleMapsUrl = `maps://?q=${combinedCoordinates}`;
+
+                    resultBox.innerHTML = `
+                        <p><strong>Vĩ độ (Latitude):</strong> <span>${latitude.toFixed(6)}</span></p>
+                        <p><strong>Kinh độ (Longitude):</strong> <span>${longitude.toFixed(6)}</span></p>
+                        
+                        <p style="margin-bottom: 5px;"><strong>Tọa độ kết hợp (Copy để dán vào mọi Bản đồ):</strong></p>
+                        <div class="copy-container">
+                            <input type="text" id="coordsInput" class="copy-input" value="${combinedCoordinates}" readonly>
+                            <button onclick="copyToClipboard()" class="btn-action btn-copy">Sao chép</button>
+                        </div>
+
+                        <div class="maps-buttons-container">
+                            <a class="btn-maps btn-google" target="_blank" href="${googleMapsUrl}">Mở bằng Google Maps</a>
+                            <a class="btn-maps btn-apple" href="${appleMapsUrl}">Mở bằng Apple Maps</a>
+                        </div>
+                    `;
+                    resultBox.style.display = 'block';
+                } else {
+                    resultBox.innerHTML = `
+                        <p class="error">❌ Không tìm thấy dữ liệu GPS (EXIF) trong bức ảnh này.</p>
+                        
+                        <div class="ios-tip">
+                            <strong>📱 Hướng dẫn cho người dùng iPhone:</strong><br>
+                            1. Khi chọn ảnh, hãy nhấn vào <strong>"Tùy chọn" (Options)</strong> ở góc dưới bên trái.<br>
+                            2. Bật công tắc <strong>"Tất cả dữ liệu ảnh" (All Photos Data)</strong>.<br>
+                            3. Quay lại chọn ảnh và thử lại lần nữa.<br>
+                            <span style="color:#666;">👉 Nếu đã bật mà vẫn mất, ảnh này đã bị xóa vị trí từ trước (hoặc chụp tắt GPS).</span>
+                        </div>
+
+                        <p style="font-size:13px; color:#d9534f; background:#f2dede; padding:8px; border-radius:4px; margin-top:10px;">
+                            ⚠️ Nếu bạn lấy ảnh này từ Zalo, Facebook hay Messenger, chắc chắn tọa độ đã bị hệ thống xóa sạch.
+                            Hãy dùng <strong>ảnh gốc trong thư viện điện thoại</strong> và chọn qua thẻ "Tệp" (Files) để an toàn nhất.
+                        </p>
+                    `;
+                    resultBox.style.display = 'block';
+                }
+            });
+        });
+
+        function convertDMSToDD(degrees, minutes, seconds, direction) {
+            let dd = degrees + (minutes / 60) + (seconds / 3600);
+            if (direction === "S" || direction === "W") {
+                dd = dd * -1;
+            }
+            return dd;
+        }
+
+        function copyToClipboard() {
+            const copyText = document.getElementById("coordsInput");
+            copyText.select();
+            copyText.setSelectionRange(0, 99999);
+
+            navigator.clipboard.writeText(copyText.value).then(() => {
+                alert("Đã sao chép tọa độ: " + copyText.value);
+            }).catch(err => {
+                document.execCommand("copy");
+                alert("Đã sao chép tọa độ thành công!");
+            });
+        }
+    </script>
+
+</body>
+</html>
