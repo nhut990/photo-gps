@@ -201,6 +201,28 @@
   .btn-copy:hover { background: #30363d; }
   .btn-copy.copied { background: #1b3d2a; color: var(--accent2); border-color: var(--accent2); }
 
+  /* ── ADDRESS DISPLAY ─────────────────────────────── */
+  .address-section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+    display: none;
+  }
+
+  .address-text {
+    font-size: 0.92rem;
+    color: var(--text);
+    line-height: 1.5;
+    word-break: break-word;
+  }
+
+  .address-loading {
+    color: var(--muted);
+    font-style: italic;
+  }
+
   /* ── SATELLITE MAP ───────────────────────────────── */
   .map-section {
     margin-bottom: 16px;
@@ -401,19 +423,15 @@
   .tip-banner .tip-body { color: #a8c9a8; }
   .tip-banner .tip-body strong { color: var(--warn); }
 
-  .tip-banner .app-list {
-    margin-top: 8px;
-    display: flex; flex-wrap: wrap; gap: 6px;
+  .iphone-note {
+    background: #1f2a2a;
+    border-left: 4px solid #f0a060;
+    padding: 12px 14px;
+    border-radius: 8px;
+    margin-top: 14px;
+    color: #c9d1d9;
   }
-
-  .app-tag {
-    background: #2a1a1a;
-    border: 1px solid #5a2c2c;
-    color: var(--warn);
-    font-size: 0.72rem; font-weight: 600;
-    padding: 2px 9px; border-radius: 20px;
-    letter-spacing: .03em;
-  }
+  .iphone-note strong.highlight { color: #ffc260; }
 
   /* No GPS detailed */
   .no-gps-reasons { margin-top: 12px; text-align: left; }
@@ -447,15 +465,16 @@
   <div class="tip-title">💡 Lưu ý quan trọng — dùng ảnh gốc</div>
   <div class="tip-body">
     Công cụ này chỉ đọc được GPS nếu ảnh còn nguyên metadata gốc từ máy ảnh / điện thoại.<br>
-    <strong>Ảnh tải qua các ứng dụng sau đây đã bị xóa hoàn toàn thông tin vị trí:</strong>
-    <div class="app-list">
-      <span class="app-tag">📱 Zalo</span>
-      <span class="app-tag">📘 Facebook</span>
-      <span class="app-tag">💬 Messenger</span>
-      <span class="app-tag">📷 Instagram</span>
-      <span class="app-tag">🐦 Telegram</span>
-      <span class="app-tag">✉️ Email (Gmail, Outlook…)</span>
-      <span class="app-tag">☁️ Google Photos (chia sẻ link)</span>
+    <strong>Ảnh tải qua các ứng dụng sau đã bị xóa hoàn toàn thông tin vị trí:</strong>
+    <div style="margin-top: 6px; color: #f78166; font-weight: 500;">
+      Zalo, Facebook, Messenger, Instagram, Telegram, Email, Google Photos
+    </div>
+
+    <div class="iphone-note">
+      <span style="color: #f0a060; font-weight: 600;">📱 Trên iPhone:</span>
+      Apple tự động xóa GPS khi bạn kéo ảnh trực tiếp từ Photos vì lý do bảo mật.
+      <strong class="highlight">Hãy lưu ảnh vào ứng dụng Tệp (Files) trước, sau đó chọn ảnh từ Tệp</strong>
+      để giữ nguyên vẹn tọa độ.
     </div>
   </div>
 </div>
@@ -504,6 +523,14 @@
         <span class="copy-label">Sao chép</span>
         <span class="copy-value" id="coordText" title="Nhấn để sao chép"></span>
         <button class="btn-copy" id="btnCopy" onclick="copyCoords()">📋 Sao chép</button>
+      </div>
+
+      <!-- ĐỊA CHỈ -->
+      <div class="address-section" id="addressSection">
+        <div class="section-title">📍 Địa chỉ</div>
+        <div class="address-text" id="addressText">
+          <span class="address-loading">Đang tra cứu địa chỉ...</span>
+        </div>
       </div>
 
       <div class="divider"></div>
@@ -778,6 +805,23 @@ async function buildHeicPreview(file) {
   }
 }
 
+// ─── Reverse Geocoding (Nominatim) ────────────────────────────────────────────
+async function fetchAddress(lat, lng) {
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&addressdetails=1&accept-language=vi`;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const data = await response.json();
+    if (data && data.display_name) {
+      return data.display_name;
+    }
+    return null;
+  } catch (err) {
+    console.warn('Reverse geocoding failed:', err);
+    return null;
+  }
+}
+
 // ─── UI population ────────────────────────────────────────────────────────────
 function populateGPS(lat, lng) {
   const latStr = lat.toFixed(6);
@@ -796,6 +840,33 @@ function populateGPS(lat, lng) {
 
   // Init map after a short delay to ensure container is visible
   setTimeout(() => initMap(lat, lng), 80);
+
+  // Show address section and start fetching
+  const addrSection = document.getElementById('addressSection');
+  const addrText = document.getElementById('addressText');
+  addrSection.style.display = 'block';
+  addrText.innerHTML = '<span class="address-loading">Đang tra cứu địa chỉ...</span>';
+
+  fetchAddress(lat, lng).then(address => {
+    if (address) {
+      addrText.textContent = address;
+      // Update marker popup if map exists
+      if (currentMarker) {
+        currentMarker.setPopupContent(
+          `<div style="font-family:monospace;font-size:12px;color:#333;line-height:1.6">
+            <strong style="font-size:13px">📍 Vị trí ảnh</strong><br>
+            Lat: ${lat.toFixed(6)}<br>
+            Lng: ${lng.toFixed(6)}<br>
+            <span style="color:#555;">📍 ${address.replace(/,/g, ',<br>')}</span>
+          </div>`
+        );
+      }
+    } else {
+      addrText.innerHTML = '<span style="color:var(--muted);">Không thể tra cứu địa chỉ (lỗi mạng hoặc vượt giới hạn).</span>';
+    }
+  }).catch(() => {
+    addrText.innerHTML = '<span style="color:var(--muted);">Không thể tra cứu địa chỉ.</span>';
+  });
 }
 
 // ─── Leaflet map ──────────────────────────────────────────────────────────────
@@ -855,7 +926,7 @@ function addPulseMarker(lat, lng) {
       Lat: ${lat.toFixed(6)}<br>
       Lng: ${lng.toFixed(6)}
     </div>`,
-    { maxWidth: 200 }
+    { maxWidth: 250 }
   ).openPopup();
 
   return marker;
@@ -951,6 +1022,11 @@ function resetUI() {
   document.getElementById('layerSwitch').style.display = 'none';
   document.getElementById('mapToggleBtn').classList.add('active');
   document.getElementById('mapToggleText').textContent = 'Ẩn bản đồ';
+
+  // Hide address
+  const addrSection = document.getElementById('addressSection');
+  addrSection.style.display = 'none';
+  document.getElementById('addressText').innerHTML = '';
 
   // Destroy existing map so it re-creates cleanly for new photo
   if (leafletMap) {
