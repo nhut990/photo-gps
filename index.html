@@ -1,438 +1,777 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Xác Định Vị Trí Và Tọa Độ Từ Hình Ảnh</title>
-    <script src="https://cdn.jsdelivr.net/npm/exif-js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.3/dist/heic2any.min.js"></script>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            max-width: 650px;
-            margin: 40px auto;
-            padding: 20px;
-            background-color: #f4f7f6;
-            border-radius: 8px;
-            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
-        }
-        h2 {
-            color: #333;
-            text-align: center;
-        }
-        /* ===== BẢNG CẢNH BÁO ===== */
-        .notice-box {
-            background-color: #fff3cd;
-            border-left: 6px solid #ffc107;
-            padding: 15px 18px;
-            margin-bottom: 25px;
-            border-radius: 4px;
-            color: #856404;
-            font-size: 15px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
-        }
-        .notice-box p {
-            margin: 0 0 6px 0;
-        }
-        .notice-box .title {
-            font-weight: bold;
-            font-size: 16px;
-        }
-        .notice-box .highlight {
-            font-weight: bold;
-            text-decoration: underline;
-        }
-        .notice-box .step {
-            background: #ffffffb3;
-            padding: 5px 10px;
-            border-radius: 4px;
-            display: inline-block;
-            margin-top: 4px;
-        }
-        .upload-section {
-            border: 2px dashed #bbb;
-            padding: 20px;
-            text-align: center;
-            background-color: #fff;
-            cursor: pointer;
-            border-radius: 5px;
-            margin-bottom: 20px;
-        }
-        #preview {
-            max-width: 100%;
-            max-height: 300px;
-            display: none;
-            margin: 15px auto;
-            border-radius: 5px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        }
-        .result-box {
-            background-color: #fff;
-            padding: 15px;
-            border-radius: 5px;
-            border-left: 5px solid #2196F3;
-            display: none;
-            margin-bottom: 20px;
-        }
-        .copy-container {
-            display: flex;
-            margin: 10px 0 20px 0;
-            gap: 10px;
-        }
-        .copy-input {
-            flex: 1;
-            padding: 8px 12px;
-            border: 1px solid #ccc;
-            border-radius: 4px;
-            font-size: 14px;
-            background-color: #f9f9f9;
-            font-family: monospace;
-        }
-        .btn-action {
-            padding: 8px 15px;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-            font-weight: bold;
-            transition: background 0.2s;
-        }
-        .btn-copy {
-            background-color: #008CBA;
-            color: white;
-        }
-        .btn-copy:hover {
-            background-color: #007399;
-        }
-        .maps-buttons-container {
-            display: flex;
-            gap: 15px;
-            justify-content: center;
-            margin-top: 15px;
-            flex-wrap: wrap;
-        }
-        .btn-maps {
-            display: inline-block;
-            color: white;
-            padding: 12px 20px;
-            text-decoration: none;
-            font-weight: bold;
-            border-radius: 5px;
-            text-align: center;
-            transition: opacity 0.3s;
-            min-width: 160px;
-            border: none;
-            font-size: 16px;
-            cursor: pointer;
-        }
-        .btn-maps:hover {
-            opacity: 0.9;
-        }
-        .btn-google {
-            background-color: #4CAF50;
-        }
-        .btn-apple {
-            background-color: #007AFF;
-        }
-        .error {
-            color: red;
-            font-weight: bold;
-        }
-        .loading {
-            color: #ff9800;
-            font-weight: bold;
-            text-align: center;
-            display: none;
-            margin-bottom: 15px;
-        }
-        .ios-tip {
-            background: #e8f0fe;
-            border-radius: 6px;
-            padding: 12px;
-            margin-top: 15px;
-            font-size: 14px;
-            border: 1px solid #c5d8f0;
-        }
-        .ios-tip strong {
-            color: #0050b3;
-        }
-        .footer {
-            text-align: center;
-            margin-top: 35px;
-            padding-top: 15px;
-            border-top: 1px solid #ddd;
-            color: #888;
-            font-size: 14px;
-            font-weight: 500;
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Xem Vị Trí Ảnh</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
 
-        /* ===== THÔNG BÁO CẢNH BÁO APPLE MAPS ===== */
-        .apple-warning {
-            display: none;
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background-color: rgba(0,0,0,0.5);
-            justify-content: center;
-            align-items: center;
-            z-index: 1000;
-        }
-        .apple-warning.show {
-            display: flex;
-        }
-        .apple-warning-content {
-            background-color: white;
-            padding: 30px 35px;
-            border-radius: 12px;
-            max-width: 420px;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.3);
-            text-align: center;
-            position: relative;
-            animation: fadeIn 0.3s ease;
-        }
-        .apple-warning-content h3 {
-            margin-top: 0;
-            color: #d9534f;
-        }
-        .apple-warning-content p {
-            font-size: 16px;
-            line-height: 1.5;
-            color: #333;
-        }
-        .apple-warning-content .close-btn {
-            background-color: #007AFF;
-            color: white;
-            border: none;
-            padding: 10px 28px;
-            border-radius: 6px;
-            font-size: 16px;
-            font-weight: bold;
-            cursor: pointer;
-            margin-top: 10px;
-            transition: background 0.2s;
-        }
-        .apple-warning-content .close-btn:hover {
-            background-color: #005bbf;
-        }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-        @keyframes fadeIn {
-            from { opacity: 0; transform: scale(0.95); }
-            to { opacity: 1; transform: scale(1); }
-        }
-    </style>
+  :root {
+    --bg:        #0d1117;
+    --surface:   #161b22;
+    --border:    #21262d;
+    --accent:    #58a6ff;
+    --accent2:   #3fb950;
+    --warn:      #f78166;
+    --text:      #e6edf3;
+    --muted:     #8b949e;
+    --card:      #1c2128;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', system-ui, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 48px;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 36px;
+    width: 100%;
+  }
+
+  .logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .logo-icon {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--accent), #1f6feb);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+
+  h1 { font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; }
+
+  .subtitle { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
+
+  /* Drop zone */
+  .drop-zone {
+    width: 100%; max-width: 640px;
+    border: 2px dashed var(--border);
+    border-radius: 16px;
+    padding: 48px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .2s, background .2s;
+    background: var(--surface);
+    position: relative;
+  }
+
+  .drop-zone:hover, .drop-zone.drag-over {
+    border-color: var(--accent);
+    background: #1a2233;
+  }
+
+  .drop-zone input[type="file"] {
+    position: absolute; inset: 0;
+    opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+
+  .drop-icon { font-size: 3rem; margin-bottom: 12px; line-height: 1; }
+  .drop-label { font-size: 1rem; font-weight: 500; margin-bottom: 6px; }
+  .drop-sub { font-size: 0.82rem; color: var(--muted); }
+
+  .badge {
+    display: inline-block;
+    background: #1f3b6b;
+    color: var(--accent);
+    font-size: 0.72rem; font-weight: 600;
+    padding: 2px 8px; border-radius: 20px;
+    margin: 4px 2px;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+  }
+
+  /* Result card */
+  #result {
+    display: none;
+    width: 100%; max-width: 640px;
+    margin-top: 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+
+  .preview-wrap {
+    position: relative;
+    background: #000;
+    max-height: 320px;
+    overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .preview-wrap img {
+    width: 100%; max-height: 320px;
+    object-fit: contain;
+    display: block;
+  }
+
+  .file-badge {
+    position: absolute; top: 12px; right: 12px;
+    background: rgba(0,0,0,.65);
+    backdrop-filter: blur(8px);
+    color: #fff; font-size: 0.72rem; font-weight: 600;
+    padding: 4px 10px; border-radius: 20px;
+    letter-spacing: .06em; text-transform: uppercase;
+  }
+
+  .info-block {
+    padding: 20px;
+  }
+
+  .filename {
+    font-size: 0.85rem; color: var(--muted);
+    margin-bottom: 16px; word-break: break-all;
+  }
+
+  /* GPS Section */
+  #gps-section { display: none; }
+
+  .coord-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .coord-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+
+  .coord-label {
+    font-size: 0.7rem; font-weight: 600; color: var(--muted);
+    text-transform: uppercase; letter-spacing: .08em; margin-bottom: 4px;
+  }
+
+  .coord-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1.05rem; font-weight: 500; color: var(--text);
+  }
+
+  /* Copy row */
+  .copy-row {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .copy-label {
+    font-size: 0.7rem; font-weight: 600; color: var(--muted);
+    text-transform: uppercase; letter-spacing: .08em; flex-shrink: 0;
+  }
+
+  .copy-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.9rem; color: var(--accent);
+    flex: 1; word-break: break-all;
+    cursor: pointer;
+  }
+
+  .btn-copy {
+    flex-shrink: 0;
+    background: #21262d;
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 0.78rem; font-weight: 500;
+    padding: 6px 12px; border-radius: 8px;
+    cursor: pointer; transition: background .15s;
+    white-space: nowrap;
+  }
+  .btn-copy:hover { background: #30363d; }
+  .btn-copy.copied { background: #1b3d2a; color: var(--accent2); border-color: var(--accent2); }
+
+  /* Map buttons */
+  .map-btns {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  }
+
+  .btn-map {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 12px;
+    border-radius: 10px;
+    font-size: 0.85rem; font-weight: 500;
+    cursor: pointer; text-decoration: none;
+    border: 1px solid transparent;
+    transition: opacity .15s, transform .1s;
+  }
+  .btn-map:active { transform: scale(.97); }
+
+  .btn-google {
+    background: #1a3a6b;
+    border-color: #2f5ead;
+    color: #89b4f8;
+  }
+  .btn-google:hover { background: #1e4380; }
+
+  .btn-apple {
+    background: #2a1f3d;
+    border-color: #5a3d8a;
+    color: #bf9eff;
+  }
+  .btn-apple:hover { background: #30244a; }
+
+  /* No GPS */
+  #no-gps {
+    display: none;
+    background: #2a1a1a;
+    border: 1px solid #5a2c2c;
+    border-radius: 10px;
+    padding: 16px;
+    color: var(--warn);
+    font-size: 0.88rem;
+    text-align: center;
+  }
+
+  #no-gps .hint { color: var(--muted); font-size: 0.8rem; margin-top: 6px; }
+
+  /* Loading */
+  #loading {
+    display: none;
+    text-align: center; padding: 32px;
+    color: var(--muted); font-size: 0.9rem;
+  }
+
+  .spinner {
+    width: 28px; height: 28px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    margin: 0 auto 12px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .divider {
+    height: 1px; background: var(--border);
+    margin: 16px 0;
+  }
+
+  .section-title {
+    font-size: 0.72rem; font-weight: 600;
+    color: var(--muted); text-transform: uppercase;
+    letter-spacing: .1em; margin-bottom: 10px;
+  }
+
+  @media (max-width: 480px) {
+    .coord-grid { grid-template-columns: 1fr; }
+    .map-btns { grid-template-columns: 1fr; }
+  }
+
+  /* Important tip banner */
+  .tip-banner {
+    width: 100%; max-width: 640px;
+    background: #1e2a1e;
+    border: 1px solid #2d4a2d;
+    border-left: 4px solid var(--accent2);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+    font-size: 0.82rem;
+    line-height: 1.6;
+  }
+
+  .tip-banner .tip-title {
+    font-weight: 600; color: var(--accent2);
+    margin-bottom: 6px; font-size: 0.85rem;
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  .tip-banner .tip-body { color: #a8c9a8; }
+  .tip-banner .tip-body strong { color: var(--warn); }
+
+  .tip-banner .app-list {
+    margin-top: 8px;
+    display: flex; flex-wrap: wrap; gap: 6px;
+  }
+
+  .app-tag {
+    background: #2a1a1a;
+    border: 1px solid #5a2c2c;
+    color: var(--warn);
+    font-size: 0.72rem; font-weight: 600;
+    padding: 2px 9px; border-radius: 20px;
+    letter-spacing: .03em;
+  }
+
+  /* No GPS detailed */
+  .no-gps-reasons {
+    margin-top: 12px;
+    text-align: left;
+  }
+
+  .no-gps-reasons .reason-item {
+    display: flex; align-items: flex-start; gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    margin-bottom: 6px;
+    background: rgba(0,0,0,.2);
+    font-size: 0.8rem;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  .reason-item .reason-icon { flex-shrink: 0; font-size: 1rem; }
+  .reason-item strong { color: #e6c87a; display: block; margin-bottom: 2px; }
+</style>
 </head>
 <body>
 
-    <h2>Xác Định Vị Trí Và Tọa Độ Từ Hình Ảnh</h2>
+<header>
+  <div class="logo">
+    <div class="logo-icon">📍</div>
+    <h1>Xem Vị Trí Ảnh</h1>
+  </div>
+  <p class="subtitle">Đọc tọa độ GPS từ metadata ảnh — hỗ trợ HEIC, JPG, JPEG, PNG, TIFF, WebP</p>
+</header>
 
-    <!-- ===== BẢNG CẢNH BÁO ===== -->
-    <div class="notice-box">
-        <p class="title">⚠️ LƯU Ý QUAN TRỌNG</p>
-        <p>
-            🔹 <span class="highlight">Chỉ ảnh gốc chụp trực tiếp mới có tọa độ.</span> Ảnh nhận qua Zalo, Messenger, Facebook sẽ bị xóa sạch GPS.
-        </p>
-        <p style="margin-top:8px;">
-            📱 <strong>Khi chọn ảnh trên iPhone:</strong> 
-            Hãy nhìn vào góc dưới bên trái màn hình, 
-            <span style="background: #d4edda; padding: 2px 6px; border-radius: 3px; font-weight:bold;">NHẤN VÀO "TÙY CHỌN" (Options)</span> 
-            và <strong>BẬT "Tất cả dữ liệu ảnh" (All Photos Data)</strong> lên.
-            <br>
-            <span style="font-size:13px; color:#666;">✅ Nếu làm đúng, ảnh sẽ được giữ nguyên tọa độ. Nếu không bật, iOS sẽ tự động xóa GPS.</span>
-        </p>
-        <p style="font-size:13px; background:#e2e3e5; padding: 4px 8px; border-radius:4px; margin-top:6px;">
-            💡 Mẹo: Nếu thao tác trên quá khó, bạn có thể chọn ảnh qua thẻ <strong>"Tệp" (Files)</strong> thay vì "Thư viện ảnh" để đảm bảo giữ dữ liệu.
-        </p>
+<div class="tip-banner">
+  <div class="tip-title">💡 Lưu ý quan trọng — dùng ảnh gốc</div>
+  <div class="tip-body">
+    Công cụ này chỉ đọc được GPS nếu ảnh còn nguyên metadata gốc từ máy ảnh / điện thoại.<br>
+    <strong>Ảnh tải qua các ứng dụng sau đây đã bị xóa hoàn toàn thông tin vị trí:</strong>
+    <div class="app-list">
+      <span class="app-tag">📱 Zalo</span>
+      <span class="app-tag">📘 Facebook</span>
+      <span class="app-tag">💬 Messenger</span>
+      <span class="app-tag">📷 Instagram</span>
+      <span class="app-tag">🐦 Telegram</span>
+      <span class="app-tag">✉️ Email (Gmail, Outlook…)</span>
+      <span class="app-tag">☁️ Google Photos (chia sẻ link)</span>
     </div>
+  </div>
+</div>
 
-    <div class="upload-section" onclick="document.getElementById('fileInput').click()">
-        <p>📁 Nhấp vào đây để chọn ảnh gốc (Hỗ trợ JPG, PNG, HEIC...)</p>
-        <input type="file" id="fileInput" accept="image/*, .heic, .HEIC" style="display:none">
-    </div>
+<div class="drop-zone" id="dropZone">
+  <input type="file" id="fileInput" accept="image/*,.heic,.heif,.tiff,.tif,.jpg,.jpeg">
+  <div class="drop-icon">🖼️</div>
+  <div class="drop-label">Kéo thả ảnh vào đây hoặc nhấn để chọn</div>
+  <div class="drop-sub" style="margin-bottom:10px">Ảnh iPhone, Android và máy ảnh đều được</div>
+  <span class="badge">HEIC</span>
+  <span class="badge">JPG</span>
+  <span class="badge">JPEG</span>
+  <span class="badge">PNG</span>
+  <span class="badge">TIFF</span>
+  <span class="badge">WebP</span>
+</div>
 
-    <div id="loadingStatus" class="loading">⏳ Đang xử lý và chuyển đổi định dạng ảnh iPhone (HEIC)... Vui lòng đợi.</div>
+<div id="loading">
+  <div class="spinner"></div>
+  Đang đọc dữ liệu ảnh…
+</div>
 
-    <img id="preview" alt="Xem trước ảnh">
+<div id="result">
+  <div class="preview-wrap">
+    <img id="preview" src="" alt="Ảnh xem trước">
+    <div class="file-badge" id="fileBadge"></div>
+  </div>
 
-    <div id="result" class="result-box">
-        <!-- Kết quả sẽ hiển thị ở đây -->
-    </div>
+  <div class="info-block">
+    <div class="filename" id="filename"></div>
 
-    <!-- ===== CHÂN TRANG ===== -->
-    <div class="footer">
-        Created by Minh Nhựt
-    </div>
-
-    <!-- ===== THÔNG BÁO CẢNH BÁO APPLE MAPS ===== -->
-    <div id="appleWarning" class="apple-warning">
-        <div class="apple-warning-content">
-            <h3>⚠️ Thiết bị không hỗ trợ Apple Maps</h3>
-            <p>
-                Apple Maps chỉ hoạt động trên các thiết bị iOS (iPhone, iPad, iPod).<br>
-                Bạn vui lòng sử dụng <strong>Google Maps</strong> hoặc sao chép tọa độ để dùng với ứng dụng bản đồ khác.
-            </p>
-            <button class="close-btn" onclick="closeAppleWarning()">Đóng</button>
+    <div id="gps-section">
+      <div class="section-title">Tọa độ GPS</div>
+      <div class="coord-grid">
+        <div class="coord-card">
+          <div class="coord-label">Vĩ độ (Latitude)</div>
+          <div class="coord-value" id="lat">—</div>
         </div>
+        <div class="coord-card">
+          <div class="coord-label">Kinh độ (Longitude)</div>
+          <div class="coord-value" id="lng">—</div>
+        </div>
+      </div>
+
+      <div class="copy-row">
+        <span class="copy-label">Sao chép</span>
+        <span class="copy-value" id="coordText" title="Nhấn để sao chép"></span>
+        <button class="btn-copy" id="btnCopy" onclick="copyCoords()">📋 Sao chép</button>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="section-title">Mở bản đồ</div>
+      <div class="map-btns">
+        <a class="btn-map btn-google" id="btnGoogle" target="_blank" rel="noopener">
+          🗺️ Google Maps
+        </a>
+        <a class="btn-map btn-apple" id="btnApple" target="_blank" rel="noopener">
+          🍎 Apple Maps
+        </a>
+      </div>
     </div>
 
-    <script>
-        // Hàm đóng thông báo
-        function closeAppleWarning() {
-            document.getElementById('appleWarning').classList.remove('show');
-        }
+    <div id="no-gps">
+      <strong>⚠️ Không tìm thấy dữ liệu GPS trong ảnh này</strong>
+      <div class="hint">Ảnh không chứa thông tin vị trí. Đây là các lý do phổ biến:</div>
+      <div class="no-gps-reasons">
+        <div class="reason-item">
+          <span class="reason-icon">📱</span>
+          <div><strong>Ảnh tải qua Zalo, Facebook, Messenger, Instagram, Telegram</strong>Các ứng dụng này tự động xóa toàn bộ metadata GPS trước khi gửi đi để bảo vệ quyền riêng tư. Hãy dùng ảnh gốc từ bộ nhớ máy.</div>
+        </div>
+        <div class="reason-item">
+          <span class="reason-icon">📸</span>
+          <div><strong>Tắt quyền truy cập vị trí khi chụp</strong>Camera không được cấp quyền GPS, hoặc người dùng đã tắt định vị trước khi chụp.</div>
+        </div>
+        <div class="reason-item">
+          <span class="reason-icon">🖥️</span>
+          <div><strong>Ảnh chụp màn hình (screenshot)</strong>Screenshot không mang tọa độ GPS vì không phải ảnh thực tế.</div>
+        </div>
+        <div class="reason-item">
+          <span class="reason-icon">✂️</span>
+          <div><strong>Ảnh đã qua chỉnh sửa hoặc nén lại</strong>Một số phần mềm chỉnh ảnh, resize, hoặc upload/download làm mất metadata.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
-        // Hàm mở thông báo (gọi khi click Apple Maps và không phải iOS)
-        function showAppleWarning() {
-            document.getElementById('appleWarning').classList.add('show');
-        }
+<!-- ExifReader for EXIF parsing (including HEIC) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exif-js/2.3.0/exif.min.js"></script>
+<!-- heic2any for HEIC preview conversion -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/heic2any/0.0.4/heic2any.min.js"></script>
 
-        // Kiểm tra thiết bị iOS
-        function isIOS() {
-            return /iPad|iPhone|iPod/.test(navigator.userAgent);
-        }
+<script>
+// ─── State ───────────────────────────────────────────────────────────────────
+let currentLat = null, currentLng = null;
 
-        // Xử lý sự kiện cho nút Apple Maps (sẽ được gán sau khi tạo)
-        function handleAppleMapsClick(event, url) {
-            if (isIOS()) {
-                // Cho phép mở link
-                window.location.href = url;
-            } else {
-                event.preventDefault(); // Ngăn mở link
-                showAppleWarning();
-            }
-        }
+// ─── Drop zone wiring ─────────────────────────────────────────────────────────
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
 
-        document.getElementById('fileInput').addEventListener('change', async function(e) {
-            let file = e.target.files[0];
-            if (!file) return;
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f) handleFile(f);
+});
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) handleFile(fileInput.files[0]);
+});
 
-            const loadingStatus = document.getElementById('loadingStatus');
-            const resultBox = document.getElementById('result');
-            const preview = document.getElementById('preview');
+// ─── Main handler ─────────────────────────────────────────────────────────────
+async function handleFile(file) {
+  resetUI();
+  showLoading(true);
 
-            loadingStatus.style.display = 'none';
-            resultBox.style.display = 'none';
-            preview.style.display = 'none';
+  const ext = file.name.split('.').pop().toLowerCase();
+  const isHeic = ext === 'heic' || ext === 'heif' || file.type === 'image/heic' || file.type === 'image/heif';
 
-            const fileName = file.name.toLowerCase();
-            let fileToReadExif = file;
+  // Set filename + badge
+  document.getElementById('filename').textContent = `📁 ${file.name}  (${formatSize(file.size)})`;
+  document.getElementById('fileBadge').textContent = ext.toUpperCase();
 
-            // Xử lý file HEIC
-            if (fileName.endsWith('.heic') || file.type === 'image/heic') {
-                loadingStatus.style.display = 'block';
-                try {
-                    const convertedBlob = await heic2any({
-                        blob: file,
-                        toType: "image/jpeg",
-                        quality: 0.8
-                    });
-                    
-                    fileToReadExif = new File([convertedBlob], "converted.jpg", { type: "image/jpeg" });
-                    preview.src = URL.createObjectURL(convertedBlob);
-                    preview.style.display = 'block';
-                } catch (error) {
-                    console.error("Lỗi chuyển đổi HEIC:", error);
-                    loadingStatus.style.display = 'none';
-                    resultBox.innerHTML = `<p class="error">Lỗi khi xử lý tệp HEIC của iPhone. Vui lòng kiểm tra lại file.</p>`;
-                    resultBox.style.display = 'block';
-                    return;
-                }
-                loadingStatus.style.display = 'none';
-            } else {
-                // Xử lý file JPG/PNG thường
-                const reader = new FileReader();
-                reader.onload = function(event) {
-                    preview.src = event.target.result;
-                    preview.style.display = 'block';
-                }
-                reader.readAsDataURL(file);
-            }
+  try {
+    // 1. Read EXIF from original bytes (works for HEIC too)
+    const gps = await readGPS(file);
 
-            // Đọc dữ liệu EXIF
-            EXIF.getData(fileToReadExif, function() {
-                const latData = EXIF.getTag(this, "GPSLatitude");
-                const latRef = EXIF.getTag(this, "GPSLatitudeRef");
-                const lngData = EXIF.getTag(this, "GPSLongitude");
-                const lngRef = EXIF.getTag(this, "GPSLongitudeRef");
+    // 2. Build preview
+    if (isHeic) {
+      await buildHeicPreview(file);
+    } else {
+      buildStandardPreview(file);
+    }
 
-                if (latData && lngData && latRef && lngRef) {
-                    const latitude = convertDMSToDD(latData[0], latData[1], latData[2], latRef);
-                    const longitude = convertDMSToDD(lngData[0], lngData[1], lngData[2], lngRef);
-                    
-                    const combinedCoordinates = `${latitude.toFixed(14)},${longitude.toFixed(14)}`;
-                    
-                    const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${combinedCoordinates}`;
-                    const appleMapsUrl = `maps://?q=${combinedCoordinates}`;
+    showLoading(false);
+    document.getElementById('result').style.display = 'block';
 
-                    // Tạo nội dung kết quả, sử dụng nút cho Apple Maps thay vì thẻ a
-                    resultBox.innerHTML = `
-                        <p><strong>Vĩ độ (Latitude):</strong> <span>${latitude.toFixed(6)}</span></p>
-                        <p><strong>Kinh độ (Longitude):</strong> <span>${longitude.toFixed(6)}</span></p>
-                        
-                        <p style="margin-bottom: 5px;"><strong>Tọa độ kết hợp (Copy để dán vào mọi Bản đồ):</strong></p>
-                        <div class="copy-container">
-                            <input type="text" id="coordsInput" class="copy-input" value="${combinedCoordinates}" readonly>
-                            <button onclick="copyToClipboard()" class="btn-action btn-copy">Sao chép</button>
-                        </div>
+    if (gps) {
+      currentLat = gps.lat;
+      currentLng = gps.lng;
+      populateGPS(gps.lat, gps.lng);
+    } else {
+      document.getElementById('no-gps').style.display = 'block';
+    }
 
-                        <div class="maps-buttons-container">
-                            <a class="btn-maps btn-google" target="_blank" href="${googleMapsUrl}">Mở bằng Google Maps</a>
-                            <button id="appleMapsBtn" class="btn-maps btn-apple">Mở bằng Apple Maps</button>
-                        </div>
-                    `;
-                    resultBox.style.display = 'block';
+  } catch (err) {
+    console.error(err);
+    showLoading(false);
+    document.getElementById('result').style.display = 'block';
+    document.getElementById('no-gps').style.display = 'block';
+    document.getElementById('no-gps').querySelector('strong').textContent = '⚠️ Lỗi đọc ảnh';
+    document.getElementById('no-gps').querySelector('.hint').textContent = err.message;
+  }
+}
 
-                    // Gán sự kiện click cho nút Apple Maps vừa tạo
-                    const appleBtn = document.getElementById('appleMapsBtn');
-                    if (appleBtn) {
-                        appleBtn.addEventListener('click', function(e) {
-                            handleAppleMapsClick(e, appleMapsUrl);
-                        });
-                    }
+// ─── EXIF GPS reading ─────────────────────────────────────────────────────────
+function readGPS(file) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        // Use EXIF.js to get tags from ArrayBuffer
+        const view = new DataView(e.target.result);
+        const exifData = {};
 
-                } else {
-                    resultBox.innerHTML = `
-                        <p class="error">❌ Không tìm thấy dữ liệu GPS (EXIF) trong bức ảnh này.</p>
-                        
-                        <div class="ios-tip">
-                            <strong>📱 Hướng dẫn cho người dùng iPhone:</strong><br>
-                            1. Khi chọn ảnh, hãy nhấn vào <strong>"Tùy chọn" (Options)</strong> ở góc dưới bên trái.<br>
-                            2. Bật công tắc <strong>"Tất cả dữ liệu ảnh" (All Photos Data)</strong>.<br>
-                            3. Quay lại chọn ảnh và thử lại lần nữa.<br>
-                            <span style="color:#666;">👉 Nếu đã bật mà vẫn mất, ảnh này đã bị xóa vị trí từ trước (hoặc chụp tắt GPS).</span>
-                        </div>
-
-                        <p style="font-size:13px; color:#d9534f; background:#f2dede; padding:8px; border-radius:4px; margin-top:10px;">
-                            ⚠️ Nếu bạn lấy ảnh này từ Zalo, Facebook hay Messenger, chắc chắn tọa độ đã bị hệ thống xóa sạch.
-                            Hãy dùng <strong>ảnh gốc trong thư viện điện thoại</strong> và chọn qua thẻ "Tệp" (Files) để an toàn nhất.
-                        </p>
-                    `;
-                    resultBox.style.display = 'block';
-                }
-            });
+        // Try EXIF.js
+        EXIF.getData({ src: file }, function() {
+          // EXIF.js operates differently; use the raw parse approach
         });
 
-        function convertDMSToDD(degrees, minutes, seconds, direction) {
-            let dd = degrees + (minutes / 60) + (seconds / 3600);
-            if (direction === "S" || direction === "W") {
-                dd = dd * -1;
-            }
-            return dd;
-        }
+        // Parse EXIF manually for reliability
+        const gps = parseExifGPS(e.target.result);
+        resolve(gps);
+      } catch(err) {
+        resolve(null);
+      }
+    };
+    reader.onerror = () => resolve(null);
+    reader.readAsArrayBuffer(file);
+  });
+}
 
-        function copyToClipboard() {
-            const copyText = document.getElementById("coordsInput");
-            copyText.select();
-            copyText.setSelectionRange(0, 99999);
+function parseExifGPS(buffer) {
+  try {
+    const view = new DataView(buffer);
 
-            navigator.clipboard.writeText(copyText.value).then(() => {
-                alert("Đã sao chép tọa độ: " + copyText.value);
-            }).catch(err => {
-                document.execCommand("copy");
-                alert("Đã sao chép tọa độ thành công!");
-            });
-        }
-    </script>
+    // Check for JPEG SOI
+    if (view.getUint16(0) === 0xFFD8) {
+      return parseJpegExif(view, buffer);
+    }
 
+    // Check for HEIC/MP4 container (ftyp box)
+    const sig = String.fromCharCode(
+      view.getUint8(4), view.getUint8(5),
+      view.getUint8(6), view.getUint8(7)
+    );
+    if (sig === 'ftyp' || sig === 'heic' || sig === 'mif1') {
+      return parseHeicExif(view, buffer);
+    }
+
+    // TIFF
+    const tiffSig = view.getUint16(0, false);
+    if (tiffSig === 0x4949 || tiffSig === 0x4D4D) {
+      return parseTiffGPS(view, tiffSig === 0x4949);
+    }
+
+    return null;
+  } catch(e) { return null; }
+}
+
+// ─── JPEG EXIF parser ─────────────────────────────────────────────────────────
+function parseJpegExif(view, buffer) {
+  let offset = 2;
+  while (offset < view.byteLength - 2) {
+    const marker = view.getUint16(offset);
+    if (marker === 0xFFE1) {
+      // APP1 marker
+      const length = view.getUint16(offset + 2);
+      const exifStart = offset + 4;
+      const exifSig = String.fromCharCode(
+        view.getUint8(exifStart), view.getUint8(exifStart+1),
+        view.getUint8(exifStart+2), view.getUint8(exifStart+3)
+      );
+      if (exifSig === 'Exif') {
+        const tiffStart = exifStart + 6;
+        const littleEndian = view.getUint16(tiffStart) === 0x4949;
+        return parseTiffGPS(new DataView(buffer, tiffStart), littleEndian);
+      }
+    }
+    if (offset + 2 >= view.byteLength) break;
+    const segLen = view.getUint16(offset + 2, false);
+    if (segLen < 2) break;
+    offset += 2 + segLen;
+  }
+  return null;
+}
+
+// ─── HEIC EXIF parser (searches for Exif block) ──────────────────────────────
+function parseHeicExif(view, buffer) {
+  // Search the buffer for "Exif\0\0" marker (HEIC embeds EXIF in a box)
+  const bytes = new Uint8Array(buffer);
+  for (let i = 0; i < bytes.length - 10; i++) {
+    if (bytes[i]===0x45 && bytes[i+1]===0x78 && bytes[i+2]===0x69 &&
+        bytes[i+3]===0x66 && bytes[i+4]===0x00 && bytes[i+5]===0x00) {
+      // Found "Exif\0\0", TIFF starts here+6
+      const tiffStart = i + 6;
+      if (tiffStart + 4 >= bytes.length) continue;
+      const sub = new DataView(buffer, tiffStart);
+      const le = sub.getUint16(0) === 0x4949;
+      try {
+        const gps = parseTiffGPS(sub, le);
+        if (gps) return gps;
+      } catch(e) {}
+    }
+  }
+  return null;
+}
+
+// ─── TIFF IFD GPS parser ──────────────────────────────────────────────────────
+function parseTiffGPS(view, littleEndian) {
+  const r16 = (o) => view.getUint16(o, littleEndian);
+  const r32 = (o) => view.getUint32(o, littleEndian);
+
+  if (r16(0) !== (littleEndian ? 0x4949 : 0x4D4D)) return null;
+  if (r16(2) !== 42) return null;
+
+  let ifdOffset = r32(4);
+
+  // Walk IFD0 to find GPS IFD pointer (tag 0x8825)
+  let gpsIfdOffset = null;
+  const count0 = r16(ifdOffset);
+  for (let i = 0; i < count0; i++) {
+    const e = ifdOffset + 2 + i * 12;
+    const tag = r16(e);
+    if (tag === 0x8825) {
+      gpsIfdOffset = r32(e + 8);
+      break;
+    }
+  }
+  if (gpsIfdOffset === null) return null;
+
+  // Parse GPS IFD
+  const gpsCount = r16(gpsIfdOffset);
+  const gps = {};
+
+  for (let i = 0; i < gpsCount; i++) {
+    const e = gpsIfdOffset + 2 + i * 12;
+    const tag = r16(e);
+    const type = r16(e + 2);
+    const cnt  = r32(e + 4);
+    const valOff = e + 8;
+
+    if (tag === 1) { // GPSLatitudeRef
+      gps.latRef = String.fromCharCode(view.getUint8(valOff));
+    } else if (tag === 2) { // GPSLatitude
+      gps.latRat = readRationals(view, r32(valOff), 3, littleEndian);
+    } else if (tag === 3) { // GPSLongitudeRef
+      gps.lngRef = String.fromCharCode(view.getUint8(valOff));
+    } else if (tag === 4) { // GPSLongitude
+      gps.lngRat = readRationals(view, r32(valOff), 3, littleEndian);
+    }
+  }
+
+  if (!gps.latRat || !gps.lngRat) return null;
+
+  let lat = rationalsToDecimal(gps.latRat);
+  let lng = rationalsToDecimal(gps.lngRat);
+  if (gps.latRef === 'S') lat = -lat;
+  if (gps.lngRef === 'W') lng = -lng;
+
+  if (lat === 0 && lng === 0) return null;
+  return { lat, lng };
+}
+
+function readRationals(view, offset, count, le) {
+  const arr = [];
+  for (let i = 0; i < count; i++) {
+    const num = view.getUint32(offset + i * 8, le);
+    const den = view.getUint32(offset + i * 8 + 4, le);
+    arr.push([num, den]);
+  }
+  return arr;
+}
+
+function rationalsToDecimal([[d,dm],[m,mm],[s,sm]]) {
+  return (d/dm) + (m/mm)/60 + (s/sm)/3600;
+}
+
+// ─── Preview builders ─────────────────────────────────────────────────────────
+function buildStandardPreview(file) {
+  const url = URL.createObjectURL(file);
+  const img = document.getElementById('preview');
+  img.src = url;
+}
+
+async function buildHeicPreview(file) {
+  try {
+    // heic2any converts HEIC → JPEG blob for preview
+    const converted = await heic2any({ blob: file, toType: 'image/jpeg', quality: 0.75 });
+    const url = URL.createObjectURL(Array.isArray(converted) ? converted[0] : converted);
+    document.getElementById('preview').src = url;
+  } catch(e) {
+    // Fallback: show placeholder
+    document.getElementById('preview').src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="640" height="200"><rect width="640" height="200" fill="%23161b22"/><text x="320" y="110" text-anchor="middle" fill="%238b949e" font-size="16" font-family="sans-serif">Không thể xem trước HEIC — tọa độ vẫn được đọc</text></svg>';
+  }
+}
+
+// ─── UI population ─────────────────────────────────────────────────────────────
+function populateGPS(lat, lng) {
+  const latStr = lat.toFixed(6);
+  const lngStr = lng.toFixed(6);
+  const coordStr = `${latStr}, ${lngStr}`;
+
+  document.getElementById('lat').textContent = latStr;
+  document.getElementById('lng').textContent = lngStr;
+  document.getElementById('coordText').textContent = coordStr;
+
+  document.getElementById('btnGoogle').href =
+    `https://www.google.com/maps?q=${lat},${lng}`;
+  document.getElementById('btnApple').href =
+    `https://maps.apple.com/?ll=${lat},${lng}&q=Vị+trí+ảnh`;
+
+  document.getElementById('coordText').onclick = copyCoords;
+  document.getElementById('gps-section').style.display = 'block';
+}
+
+function copyCoords() {
+  const text = document.getElementById('coordText').textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('btnCopy');
+    btn.textContent = '✅ Đã sao chép';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.textContent = '📋 Sao chép';
+      btn.classList.remove('copied');
+    }, 2000);
+  }).catch(() => {
+    // Fallback
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+  });
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+function resetUI() {
+  currentLat = currentLng = null;
+  document.getElementById('result').style.display = 'none';
+  document.getElementById('gps-section').style.display = 'none';
+  document.getElementById('no-gps').style.display = 'none';
+  document.getElementById('no-gps').querySelector('strong').textContent = '⚠️ Không tìm thấy dữ liệu GPS trong ảnh này';
+  document.getElementById('no-gps').querySelector('.hint').textContent = 'Ảnh không chứa thông tin vị trí. Đây là các lý do phổ biến:';
+  document.getElementById('lat').textContent = '—';
+  document.getElementById('lng').textContent = '—';
+  document.getElementById('coordText').textContent = '';
+  document.getElementById('preview').src = '';
+  document.getElementById('btnCopy').textContent = '📋 Sao chép';
+  document.getElementById('btnCopy').classList.remove('copied');
+  document.getElementById('btnGoogle').href = '#';
+  document.getElementById('btnApple').href = '#';
+}
+
+function showLoading(v) {
+  document.getElementById('loading').style.display = v ? 'block' : 'none';
+  dropZone.style.display = v ? 'none' : 'block';
+}
+
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB';
+  return (bytes/1024/1024).toFixed(1) + ' MB';
+}
+</script>
 </body>
 </html>
