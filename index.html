@@ -138,8 +138,11 @@
 
   .filename {
     font-size: 0.85rem; color: var(--muted);
-    margin-bottom: 16px; word-break: break-all;
+    margin-bottom: 8px; word-break: break-all;
   }
+
+  #camera-info { margin-bottom: 12px; color: var(--muted); font-size: 0.9rem; display: none; }
+  #camera-info strong { color: var(--text); font-weight: 600; margin-right: 6px; }
 
   /* GPS Section */
   #gps-section { display: none; }
@@ -506,6 +509,8 @@
   <div class="info-block">
     <div class="filename" id="filename"></div>
 
+    <div id="camera-info"><strong>Thiết bị:</strong> <span id="cameraText"></span></div>
+
     <div id="gps-section">
       <div class="section-title">Tọa độ GPS</div>
       <div class="coord-grid">
@@ -593,8 +598,6 @@
   </div>
 </div>
 
-<!-- ExifReader -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/exif-js/2.3.0/exif.min.js"></script>
 <!-- heic2any for HEIC preview -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/heic2any/0.0.4/heic2any.min.js"></script>
 <!-- Leaflet JS -->
@@ -609,6 +612,7 @@ let satelliteLayer = null;
 let streetLayer = null;
 let activeLayer = 'satellite'; // default = satellite
 let mapVisible = true;
+let addressAbortController = null;
 
 // ─── Tile layers ──────────────────────────────────────────────────────────────
 const TILES = {
@@ -650,7 +654,7 @@ async function handleFile(file) {
   document.getElementById('fileBadge').textContent = ext.toUpperCase();
 
   try {
-    const gps = await readGPS(file);
+    const meta = await readMetadata(file); // may contain lat,lng,make,model
 
     if (isHeic) {
       await buildHeicPreview(file);
@@ -661,12 +665,22 @@ async function handleFile(file) {
     showLoading(false);
     document.getElementById('result').style.display = 'block';
 
-    if (gps) {
-      currentLat = gps.lat;
-      currentLng = gps.lng;
-      populateGPS(gps.lat, gps.lng);
+    const hasGPS = meta && typeof meta.lat === 'number' && typeof meta.lng === 'number';
+    if (hasGPS) {
+      currentLat = meta.lat;
+      currentLng = meta.lng;
+      populateGPS(meta.lat, meta.lng);
     } else {
       document.getElementById('no-gps').style.display = 'block';
+    }
+
+    // Show camera/device info if available (even if no GPS)
+    if (meta && (meta.make || meta.model)) {
+      const cameraText = `${meta.make ? meta.make : ''}${meta.make && meta.model ? ' ' : ''}${meta.model ? meta.model : ''}`.trim();
+      if (cameraText) {
+        document.getElementById('cameraText').textContent = cameraText;
+        document.getElementById('camera-info').style.display = 'block';
+      }
     }
 
   } catch (err) {
@@ -679,14 +693,14 @@ async function handleFile(file) {
   }
 }
 
-// ─── EXIF GPS reading ─────────────────────────────────────────────────────────
-function readGPS(file) {
+// ─── EXIF/TIFF/HEIC metadata reading ──────────────────────────────────────────
+function readMetadata(file) {
   return new Promise((resolve) => {
     const reader = new FileReader();
     reader.onload = function(e) {
       try {
-        const gps = parseExifGPS(e.target.result);
-        resolve(gps);
+        const result = parseExifMetadata(e.target.result);
+        resolve(result);
       } catch(err) {
         resolve(null);
       }
@@ -696,14 +710,14 @@ function readGPS(file) {
   });
 }
 
-function parseExifGPS(buffer) {
+function parseExifMetadata(buffer) {
   try {
     const view = new DataView(buffer);
     if (view.getUint16(0) === 0xFFD8) return parseJpegExif(view, buffer);
     const sig = String.fromCharCode(view.getUint8(4), view.getUint8(5), view.getUint8(6), view.getUint8(7));
     if (sig === 'ftyp' || sig === 'heic' || sig === 'mif1') return parseHeicExif(view, buffer);
     const tiffSig = view.getUint16(0, false);
-    if (tiffSig === 0x4949 || tiffSig === 0x4D4D) return parseTiffGPS(view, tiffSig === 0x4949);
+    if (tiffSig === 0x4949 || tiffSig === 0x4D4D) return parseTiffMetadata(view, tiffSig === 0x4949);
     return null;
   } catch(e) { return null; }
 }
@@ -718,7 +732,8 @@ function parseJpegExif(view, buffer) {
       if (exifSig === 'Exif') {
         const tiffStart = exifStart + 6;
         const littleEndian = view.getUint16(tiffStart) === 0x4949;
-        return parseTiffGPS(new DataView(buffer, tiffStart), littleEndian);
+        // pass a DataView that starts at TIFF header
+        return parseTiffMetadata(new DataView(buffer, tiffStart), littleEndian);
       }
     }
     if (offset + 2 >= view.byteLength) break;
@@ -738,43 +753,97 @@ function parseHeicExif(view, buffer) {
       if (tiffStart + 4 >= bytes.length) continue;
       const sub = new DataView(buffer, tiffStart);
       const le = sub.getUint16(0) === 0x4949;
-      try { const gps = parseTiffGPS(sub, le); if (gps) return gps; } catch(e) {}
+      try { const meta = parseTiffMetadata(sub, le); if (meta) return meta; } catch(e) {}
     }
   }
   return null;
 }
 
-function parseTiffGPS(view, littleEndian) {
+function parseTiffMetadata(view, littleEndian) {
   const r16 = (o) => view.getUint16(o, littleEndian);
   const r32 = (o) => view.getUint32(o, littleEndian);
   if (r16(0) !== (littleEndian ? 0x4949 : 0x4D4D)) return null;
   if (r16(2) !== 42) return null;
   let ifdOffset = r32(4);
   let gpsIfdOffset = null;
+  let make = null;
+  let model = null;
+
+  // read 0th IFD for Make/Model and GPSInfo pointer
+  if (ifdOffset + 2 > view.byteLength) return null;
   const count0 = r16(ifdOffset);
   for (let i = 0; i < count0; i++) {
     const e = ifdOffset + 2 + i * 12;
-    if (r16(e) === 0x8825) { gpsIfdOffset = r32(e + 8); break; }
-  }
-  if (gpsIfdOffset === null) return null;
-  const gpsCount = r16(gpsIfdOffset);
-  const gps = {};
-  for (let i = 0; i < gpsCount; i++) {
-    const e = gpsIfdOffset + 2 + i * 12;
     const tag = r16(e);
+    const type = r16(e + 2);
+    const count = r32(e + 4);
     const valOff = e + 8;
-    if (tag === 1) gps.latRef = String.fromCharCode(view.getUint8(valOff));
-    else if (tag === 2) gps.latRat = readRationals(view, r32(valOff), 3, littleEndian);
-    else if (tag === 3) gps.lngRef = String.fromCharCode(view.getUint8(valOff));
-    else if (tag === 4) gps.lngRat = readRationals(view, r32(valOff), 3, littleEndian);
+    if (tag === 0x010F) { // Make
+      make = readAsciiValue(view, valOff, count, littleEndian);
+    } else if (tag === 0x0110) { // Model
+      model = readAsciiValue(view, valOff, count, littleEndian);
+    } else if (tag === 0x8825) { // GPSInfo
+      gpsIfdOffset = r32(valOff);
+    }
   }
-  if (!gps.latRat || !gps.lngRat) return null;
-  let lat = rationalsToDecimal(gps.latRat);
-  let lng = rationalsToDecimal(gps.lngRat);
-  if (gps.latRef === 'S') lat = -lat;
-  if (gps.lngRef === 'W') lng = -lng;
-  if (lat === 0 && lng === 0) return null;
-  return { lat, lng };
+
+  // read GPS IFD if present
+  let lat = null, lng = null;
+  if (gpsIfdOffset !== null && gpsIfdOffset + 2 <= view.byteLength) {
+    const gpsCount = r16(gpsIfdOffset);
+    const gps = {};
+    for (let i = 0; i < gpsCount; i++) {
+      const e = gpsIfdOffset + 2 + i * 12;
+      const tag = r16(e);
+      const valOff = e + 8;
+      if (tag === 1) gps.latRef = String.fromCharCode(view.getUint8(valOff));
+      else if (tag === 2) gps.latRat = readRationals(view, r32(valOff), 3, littleEndian);
+      else if (tag === 3) gps.lngRef = String.fromCharCode(view.getUint8(valOff));
+      else if (tag === 4) gps.lngRat = readRationals(view, r32(valOff), 3, littleEndian);
+    }
+    if (gps.latRat && gps.lngRat) {
+      lat = rationalsToDecimal(gps.latRat);
+      lng = rationalsToDecimal(gps.lngRat);
+      if (gps.latRef === 'S') lat = -lat;
+      if (gps.lngRef === 'W') lng = -lng;
+      // Note: (0,0) is valid coord; do not drop automatically
+    }
+  }
+
+  if (lat === null && lng === null && !make && !model) return null;
+  const out = {};
+  if (lat !== null && lng !== null) { out.lat = lat; out.lng = lng; }
+  if (make) out.make = make;
+  if (model) out.model = model;
+  return out;
+}
+
+function readAsciiValue(view, valOff, count, le) {
+  // type = ASCII (2). If count <= 4, the value is stored directly in valOff..valOff+3
+  try {
+    if (count <= 4) {
+      let s = '';
+      for (let i = 0; i < count; i++) {
+        const c = view.getUint8(valOff + i);
+        if (c === 0) break;
+        s += String.fromCharCode(c);
+      }
+      return s.trim();
+    } else {
+      const off = view.getUint32(valOff, le);
+      let s = '';
+      for (let i = 0; i < count; i++) {
+        const pos = off + i;
+        if (pos >= view.byteLength) break;
+        const c = view.getUint8(pos);
+        if (c === 0) break;
+        s += String.fromCharCode(c);
+      }
+      return s.trim();
+    }
+  } catch (e) {
+    return null;
+  }
 }
 
 function readRationals(view, offset, count, le) {
@@ -793,13 +862,20 @@ function rationalsToDecimal([[d,dm],[m,mm],[s,sm]]) {
 
 // ─── Preview builders ─────────────────────────────────────────────────────────
 function buildStandardPreview(file) {
-  document.getElementById('preview').src = URL.createObjectURL(file);
+  const url = URL.createObjectURL(file);
+  const img = document.getElementById('preview');
+  img.onload = () => { URL.revokeObjectURL(url); img.onload = null; };
+  img.src = url;
 }
 
 async function buildHeicPreview(file) {
   try {
     const converted = await heic2any({ blob: file, toType: 'image/jpeg', quality: 0.75 });
-    document.getElementById('preview').src = URL.createObjectURL(Array.isArray(converted) ? converted[0] : converted);
+    const blob = Array.isArray(converted) ? converted[0] : converted;
+    const url = URL.createObjectURL(blob);
+    const img = document.getElementById('preview');
+    img.onload = () => { URL.revokeObjectURL(url); img.onload = null; };
+    img.src = url;
   } catch(e) {
     document.getElementById('preview').src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="640" height="200"><rect width="640" height="200" fill="%23161b22"/><text x="320" y="110" text-anchor="middle" fill="%238b949e" font-size="16" font-family="sans-serif">Không thể xem trước HEIC — tọa độ vẫn được đọc</text></svg>';
   }
@@ -808,8 +884,11 @@ async function buildHeicPreview(file) {
 // ─── Reverse Geocoding (Nominatim) ────────────────────────────────────────────
 async function fetchAddress(lat, lng) {
   try {
+    // optional: add &email=you@example.com to be a polite client for Nominatim
     const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&addressdetails=1&accept-language=vi`;
-    const response = await fetch(url);
+    if (addressAbortController) addressAbortController.abort();
+    addressAbortController = new AbortController();
+    const response = await fetch(url, { signal: addressAbortController.signal });
     if (!response.ok) throw new Error('HTTP ' + response.status);
     const data = await response.json();
     if (data && data.display_name) {
@@ -817,6 +896,7 @@ async function fetchAddress(lat, lng) {
     }
     return null;
   } catch (err) {
+    if (err.name === 'AbortError') return null;
     console.warn('Reverse geocoding failed:', err);
     return null;
   }
@@ -850,26 +930,62 @@ function populateGPS(lat, lng) {
   fetchAddress(lat, lng).then(address => {
     if (address) {
       addrText.textContent = address;
-      // Update marker popup if map exists
+      // Update marker popup if map exists — only show address
       if (currentMarker) {
         currentMarker.setPopupContent(
           `<div style="font-family:monospace;font-size:12px;color:#333;line-height:1.6">
             <strong style="font-size:13px">📍 Vị trí ảnh</strong><br>
-            Lat: ${lat.toFixed(6)}<br>
-            Lng: ${lng.toFixed(6)}<br>
-            <span style="color:#555;">📍 ${address.replace(/,/g, ',<br>')}</span>
+            <span style="color:#555;">${address.replace(/,/g, ',<br>')}</span>
           </div>`
-        );
+        ).openPopup();
       }
     } else {
       addrText.innerHTML = '<span style="color:var(--muted);">Không thể tra cứu địa chỉ (lỗi mạng hoặc vượt giới hạn).</span>';
+      if (currentMarker) {
+        currentMarker.setPopupContent(
+          `<div style="font-family:monospace;font-size:12px;color:#333;line-height:1.6">
+            <strong style="font-size:13px">📍 Vị trí ảnh</strong><br>
+            <span style="color:var(--muted);">Không thể tra cứu địa chỉ.</span>
+          </div>`
+        );
+      }
     }
   }).catch(() => {
     addrText.innerHTML = '<span style="color:var(--muted);">Không thể tra cứu địa chỉ.</span>';
+    if (currentMarker) {
+      currentMarker.setPopupContent(
+        `<div style="font-family:monospace;font-size:12px;color:#333;line-height:1.6">
+          <strong style="font-size:13px">📍 Vị trí ảnh</strong><br>
+          <span style="color:var(--muted);">Không thể tra cứu địa chỉ.</span>
+        </div>`
+      );
+    }
   });
 }
 
 // ─── Leaflet map ──────────────────────────────────────────────────────────────
+// popup will initially show "Đang tra cứu địa chỉ..." (no Lat/Lng lines)
+function addPulseMarker(lat, lng) {
+  const icon = L.divIcon({
+    className: '',
+    html: `<div class="pulse-marker"><div class="pulse-dot"></div></div>`,
+    iconSize: [20, 20],
+    iconAnchor: [10, 10],
+    popupAnchor: [0, -14]
+  });
+
+  const marker = L.marker([lat, lng], { icon }).addTo(leafletMap);
+  marker.bindPopup(
+    `<div style="font-family:monospace;font-size:12px;color:#333;line-height:1.6">
+      <strong style="font-size:13px">📍 Vị trí ảnh</strong><br>
+      <span class="address-loading-popup" style="color:#555;">Đang tra cứu địa chỉ...</span>
+    </div>`,
+    { maxWidth: 300 }
+  ).openPopup();
+
+  return marker;
+}
+
 function initMap(lat, lng) {
   const container = document.getElementById('map-container');
   container.classList.add('visible');
@@ -908,28 +1024,6 @@ function initMap(lat, lng) {
   updateLayerButtons();
 
   currentMarker = addPulseMarker(lat, lng);
-}
-
-function addPulseMarker(lat, lng) {
-  const icon = L.divIcon({
-    className: '',
-    html: `<div class="pulse-marker"><div class="pulse-dot"></div></div>`,
-    iconSize: [20, 20],
-    iconAnchor: [10, 10],
-    popupAnchor: [0, -14]
-  });
-
-  const marker = L.marker([lat, lng], { icon }).addTo(leafletMap);
-  marker.bindPopup(
-    `<div style="font-family:monospace;font-size:12px;color:#333;line-height:1.6">
-      <strong style="font-size:13px">📍 Vị trí ảnh</strong><br>
-      Lat: ${lat.toFixed(6)}<br>
-      Lng: ${lng.toFixed(6)}
-    </div>`,
-    { maxWidth: 250 }
-  ).openPopup();
-
-  return marker;
 }
 
 function switchLayer(type) {
@@ -1028,6 +1122,10 @@ function resetUI() {
   addrSection.style.display = 'none';
   document.getElementById('addressText').innerHTML = '';
 
+  // Hide camera info
+  document.getElementById('camera-info').style.display = 'none';
+  document.getElementById('cameraText').textContent = '';
+
   // Destroy existing map so it re-creates cleanly for new photo
   if (leafletMap) {
     leafletMap.remove();
@@ -1035,6 +1133,12 @@ function resetUI() {
     currentMarker = null;
     satelliteLayer = null;
     streetLayer = null;
+  }
+
+  // Abort in-flight reverse-geocoding
+  if (addressAbortController) {
+    try { addressAbortController.abort(); } catch(e) {}
+    addressAbortController = null;
   }
 }
 
