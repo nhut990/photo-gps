@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Xem Vị Trí Ảnh</title>
 
-<!-- Leaflet CSS -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 
 <style>
@@ -123,6 +122,25 @@
     display: block;
   }
 
+  /* HEIC converting overlay */
+  .heic-converting {
+    position: absolute; inset: 0;
+    background: rgba(13,17,23,0.85);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 10px;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+
+  .heic-converting .spinner-sm {
+    width: 22px; height: 22px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+  }
+
   .file-badge {
     position: absolute; top: 12px; right: 12px;
     background: rgba(0,0,0,.65);
@@ -141,8 +159,43 @@
     margin-bottom: 8px; word-break: break-all;
   }
 
-  #camera-info { margin-bottom: 12px; color: var(--muted); font-size: 0.9rem; display: none; }
-  #camera-info strong { color: var(--text); font-weight: 600; margin-right: 6px; }
+  /* Device + DateTime row */
+  .meta-row {
+    display: none;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+    font-size: 0.88rem;
+    line-height: 1.7;
+  }
+
+  .meta-row .meta-item {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .meta-row .meta-label {
+    font-size: 0.7rem; font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    flex-shrink: 0;
+    min-width: 70px;
+  }
+
+  .meta-row .meta-value {
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .meta-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 8px 0;
+  }
 
   /* GPS Section */
   #gps-section { display: none; }
@@ -204,7 +257,7 @@
   .btn-copy:hover { background: #30363d; }
   .btn-copy.copied { background: #1b3d2a; color: var(--accent2); border-color: var(--accent2); }
 
-  /* ── ADDRESS DISPLAY ─────────────────────────────── */
+  /* Address */
   .address-section {
     background: var(--card);
     border: 1px solid var(--border);
@@ -221,15 +274,10 @@
     word-break: break-word;
   }
 
-  .address-loading {
-    color: var(--muted);
-    font-style: italic;
-  }
+  .address-loading { color: var(--muted); font-style: italic; }
 
-  /* ── SATELLITE MAP ───────────────────────────────── */
-  .map-section {
-    margin-bottom: 16px;
-  }
+  /* Map */
+  .map-section { margin-bottom: 16px; }
 
   .map-toggle-row {
     display: flex; align-items: center; justify-content: space-between;
@@ -249,9 +297,7 @@
   .map-toggle-btn:hover { background: #1f3a1f; }
   .map-toggle-btn.active { background: #1b3d2a; border-color: var(--accent2); }
 
-  .map-layer-switch {
-    display: flex; gap: 4px;
-  }
+  .map-layer-switch { display: flex; gap: 4px; }
 
   .layer-btn {
     background: #21262d;
@@ -266,48 +312,33 @@
   .layer-btn.active { background: #1f3b6b; border-color: #2f5ead; color: var(--accent); }
 
   #map-container {
-    width: 100%;
-    height: 340px;
+    width: 100%; height: 340px;
     border-radius: 12px;
     overflow: hidden;
     border: 1px solid var(--border);
     position: relative;
     display: none;
   }
-
   #map-container.visible { display: block; }
+  #leaflet-map { width: 100%; height: 100%; background: #1a1a2e; }
 
-  #leaflet-map {
-    width: 100%; height: 100%;
-    background: #1a1a2e;
-  }
-
-  /* Leaflet overrides for dark theme */
   .leaflet-control-attribution {
     background: rgba(0,0,0,0.6) !important;
     color: #666 !important;
     font-size: 10px !important;
   }
   .leaflet-control-attribution a { color: #888 !important; }
-
   .leaflet-control-zoom a {
     background: #1c2128 !important;
     border-color: #30363d !important;
     color: var(--text) !important;
   }
-  .leaflet-control-zoom a:hover {
-    background: #21262d !important;
-  }
+  .leaflet-control-zoom a:hover { background: #21262d !important; }
 
-  /* Custom marker pulse */
-  .pulse-marker {
-    width: 20px; height: 20px;
-    position: relative;
-  }
+  .pulse-marker { width: 20px; height: 20px; position: relative; }
   .pulse-marker::before {
     content: '';
-    position: absolute;
-    inset: -6px;
+    position: absolute; inset: -6px;
     border-radius: 50%;
     border: 2px solid #58a6ff;
     animation: pulse-ring 1.8s ease-out infinite;
@@ -326,10 +357,7 @@
     100% { transform: scale(2.2); opacity: 0; }
   }
 
-  /* Map buttons */
-  .map-btns {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
-  }
+  .map-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
   .btn-map {
     display: flex; align-items: center; justify-content: center; gap: 8px;
@@ -342,18 +370,10 @@
   }
   .btn-map:active { transform: scale(.97); }
 
-  .btn-google {
-    background: #1a3a6b;
-    border-color: #2f5ead;
-    color: #89b4f8;
-  }
+  .btn-google { background: #1a3a6b; border-color: #2f5ead; color: #89b4f8; }
   .btn-google:hover { background: #1e4380; }
 
-  .btn-apple {
-    background: #2a1f3d;
-    border-color: #5a3d8a;
-    color: #bf9eff;
-  }
+  .btn-apple { background: #2a1f3d; border-color: #5a3d8a; color: #bf9eff; }
   .btn-apple:hover { background: #30244a; }
 
   /* No GPS */
@@ -367,8 +387,20 @@
     font-size: 0.88rem;
     text-align: center;
   }
-
   #no-gps .hint { color: var(--muted); font-size: 0.8rem; margin-top: 6px; }
+  .no-gps-reasons { margin-top: 12px; text-align: left; }
+  .no-gps-reasons .reason-item {
+    display: flex; align-items: flex-start; gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    margin-bottom: 6px;
+    background: rgba(0,0,0,.2);
+    font-size: 0.8rem;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .reason-item .reason-icon { flex-shrink: 0; font-size: 1rem; }
+  .reason-item strong { color: #e6c87a; display: block; margin-bottom: 2px; }
 
   /* Loading */
   #loading {
@@ -376,7 +408,6 @@
     text-align: center; padding: 32px;
     color: var(--muted); font-size: 0.9rem;
   }
-
   .spinner {
     width: 28px; height: 28px;
     border: 3px solid var(--border);
@@ -387,10 +418,7 @@
   }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  .divider {
-    height: 1px; background: var(--border);
-    margin: 16px 0;
-  }
+  .divider { height: 1px; background: var(--border); margin: 16px 0; }
 
   .section-title {
     font-size: 0.72rem; font-weight: 600;
@@ -398,13 +426,7 @@
     letter-spacing: .1em; margin-bottom: 10px;
   }
 
-  @media (max-width: 480px) {
-    .coord-grid { grid-template-columns: 1fr; }
-    .map-btns { grid-template-columns: 1fr; }
-    #map-container { height: 260px; }
-  }
-
-  /* Important tip banner */
+  /* Tip banner */
   .tip-banner {
     width: 100%; max-width: 640px;
     background: #1e2a1e;
@@ -416,16 +438,13 @@
     font-size: 0.82rem;
     line-height: 1.6;
   }
-
   .tip-banner .tip-title {
     font-weight: 600; color: var(--accent2);
     margin-bottom: 6px; font-size: 0.85rem;
     display: flex; align-items: center; gap: 6px;
   }
-
   .tip-banner .tip-body { color: #a8c9a8; }
   .tip-banner .tip-body strong { color: var(--warn); }
-
   .iphone-note {
     background: #1f2a2a;
     border-left: 4px solid #f0a060;
@@ -436,22 +455,12 @@
   }
   .iphone-note strong.highlight { color: #ffc260; }
 
-  /* No GPS detailed */
-  .no-gps-reasons { margin-top: 12px; text-align: left; }
-
-  .no-gps-reasons .reason-item {
-    display: flex; align-items: flex-start; gap: 8px;
-    padding: 8px 10px;
-    border-radius: 8px;
-    margin-bottom: 6px;
-    background: rgba(0,0,0,.2);
-    font-size: 0.8rem;
-    color: var(--muted);
-    line-height: 1.5;
+  @media (max-width: 480px) {
+    .coord-grid { grid-template-columns: 1fr; }
+    .map-btns { grid-template-columns: 1fr; }
+    #map-container { height: 260px; }
+    .meta-row .meta-label { min-width: 60px; }
   }
-
-  .reason-item .reason-icon { flex-shrink: 0; font-size: 1rem; }
-  .reason-item strong { color: #e6c87a; display: block; margin-bottom: 2px; }
 </style>
 </head>
 <body>
@@ -472,7 +481,6 @@
     <div style="margin-top: 6px; color: #f78166; font-weight: 500;">
       Zalo, Facebook, Messenger, Instagram, Telegram, Email, Google Photos
     </div>
-
     <div class="iphone-note">
       <span style="color: #f0a060; font-weight: 600;">📱 Trên iPhone:</span>
       Apple tự động xóa GPS khi bạn kéo ảnh trực tiếp từ Photos vì lý do bảo mật.
@@ -503,13 +511,28 @@
 <div id="result">
   <div class="preview-wrap">
     <img id="preview" src="" alt="Ảnh xem trước">
+    <div class="heic-converting" id="heicConverting" style="display:none">
+      <div class="spinner-sm"></div>
+      <span>Đang chuyển đổi HEIC để xem trước…</span>
+    </div>
     <div class="file-badge" id="fileBadge"></div>
   </div>
 
   <div class="info-block">
     <div class="filename" id="filename"></div>
 
-    <div id="camera-info"><strong>Thiết bị:</strong> <span id="cameraText"></span></div>
+    <!-- Device + DateTime combined card -->
+    <div class="meta-row" id="metaRow">
+      <div class="meta-item" id="deviceItem" style="display:none">
+        <span class="meta-label">📷 Thiết bị</span>
+        <span class="meta-value" id="cameraText"></span>
+      </div>
+      <div class="meta-divider" id="metaDivider" style="display:none"></div>
+      <div class="meta-item" id="datetimeItem" style="display:none">
+        <span class="meta-label">🕐 Ngày chụp</span>
+        <span class="meta-value" id="datetimeText"></span>
+      </div>
+    </div>
 
     <div id="gps-section">
       <div class="section-title">Tọa độ GPS</div>
@@ -530,7 +553,6 @@
         <button class="btn-copy" id="btnCopy" onclick="copyCoords()">📋 Sao chép</button>
       </div>
 
-      <!-- ĐỊA CHỈ -->
       <div class="address-section" id="addressSection">
         <div class="section-title">📍 Địa chỉ</div>
         <div class="address-text" id="addressText">
@@ -540,14 +562,13 @@
 
       <div class="divider"></div>
 
-      <!-- ── SATELLITE MAP SECTION ── -->
       <div class="map-section">
         <div class="map-toggle-row">
           <div class="section-title" style="margin-bottom:0">🛰️ Bản đồ vệ tinh</div>
           <div style="display:flex;gap:8px;align-items:center">
             <div class="map-layer-switch" id="layerSwitch" style="display:none">
-              <button class="layer-btn" id="btnSatellite" onclick="switchLayer('satellite')">🛰️ Vệ tinh</button>
-              <button class="layer-btn active" id="btnStreet" onclick="switchLayer('street')">🗺️ Bản đồ</button>
+              <button class="layer-btn active" id="btnSatellite" onclick="switchLayer('satellite')">🛰️ Vệ tinh</button>
+              <button class="layer-btn" id="btnStreet" onclick="switchLayer('street')">🗺️ Bản đồ</button>
             </div>
             <button class="map-toggle-btn active" id="mapToggleBtn" onclick="toggleMap()">
               <span id="mapToggleIcon">🗺️</span>
@@ -598,9 +619,7 @@
   </div>
 </div>
 
-<!-- heic2any for HEIC preview -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/heic2any/0.0.4/heic2any.min.js"></script>
-<!-- Leaflet JS -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 
 <script>
@@ -610,7 +629,7 @@ let leafletMap = null;
 let currentMarker = null;
 let satelliteLayer = null;
 let streetLayer = null;
-let activeLayer = 'satellite'; // default = satellite
+let activeLayer = 'satellite';
 let mapVisible = true;
 let addressAbortController = null;
 
@@ -626,7 +645,7 @@ const TILES = {
   }
 };
 
-// ─── Drop zone wiring ─────────────────────────────────────────────────────────
+// ─── Drop zone ────────────────────────────────────────────────────────────────
 const dropZone = document.getElementById('dropZone');
 const fileInput = document.getElementById('fileInput');
 
@@ -648,23 +667,28 @@ async function handleFile(file) {
   showLoading(true);
 
   const ext = file.name.split('.').pop().toLowerCase();
-  const isHeic = ext === 'heic' || ext === 'heif' || file.type === 'image/heic' || file.type === 'image/heif';
+  const isHeic = ext === 'heic' || ext === 'heif'
+               || file.type === 'image/heic' || file.type === 'image/heif';
 
   document.getElementById('filename').textContent = `📁 ${file.name}  (${formatSize(file.size)})`;
   document.getElementById('fileBadge').textContent = ext.toUpperCase();
 
   try {
-    const meta = await readMetadata(file); // may contain lat,lng,make,model
+    // Read metadata first (fast, byte-level)
+    const meta = await readMetadata(file);
 
+    // Show result card immediately so preview area is visible
+    showLoading(false);
+    document.getElementById('result').style.display = 'block';
+
+    // Build preview (may be async for HEIC)
     if (isHeic) {
-      await buildHeicPreview(file);
+      buildHeicPreview(file); // non-blocking
     } else {
       buildStandardPreview(file);
     }
 
-    showLoading(false);
-    document.getElementById('result').style.display = 'block';
-
+    // GPS
     const hasGPS = meta && typeof meta.lat === 'number' && typeof meta.lng === 'number';
     if (hasGPS) {
       currentLat = meta.lat;
@@ -674,12 +698,26 @@ async function handleFile(file) {
       document.getElementById('no-gps').style.display = 'block';
     }
 
-    // Show camera/device info if available (even if no GPS)
-    if (meta && (meta.make || meta.model)) {
-      const cameraText = `${meta.make ? meta.make : ''}${meta.make && meta.model ? ' ' : ''}${meta.model ? meta.model : ''}`.trim();
-      if (cameraText) {
-        document.getElementById('cameraText').textContent = cameraText;
-        document.getElementById('camera-info').style.display = 'block';
+    // Device + DateTime
+    const hasDevice = meta && (meta.make || meta.model);
+    const hasDatetime = meta && meta.dateTime;
+
+    if (hasDevice || hasDatetime) {
+      document.getElementById('metaRow').style.display = 'block';
+
+      if (hasDevice) {
+        const txt = [meta.make, meta.model].filter(Boolean).join(' ');
+        document.getElementById('cameraText').textContent = txt;
+        document.getElementById('deviceItem').style.display = 'flex';
+      }
+
+      if (hasDevice && hasDatetime) {
+        document.getElementById('metaDivider').style.display = 'block';
+      }
+
+      if (hasDatetime) {
+        document.getElementById('datetimeText').textContent = formatExifDate(meta.dateTime);
+        document.getElementById('datetimeItem').style.display = 'flex';
       }
     }
 
@@ -693,17 +731,13 @@ async function handleFile(file) {
   }
 }
 
-// ─── EXIF/TIFF/HEIC metadata reading ──────────────────────────────────────────
+// ─── EXIF metadata reading ────────────────────────────────────────────────────
 function readMetadata(file) {
   return new Promise((resolve) => {
     const reader = new FileReader();
-    reader.onload = function(e) {
-      try {
-        const result = parseExifMetadata(e.target.result);
-        resolve(result);
-      } catch(err) {
-        resolve(null);
-      }
+    reader.onload = (e) => {
+      try { resolve(parseExifMetadata(e.target.result)); }
+      catch { resolve(null); }
     };
     reader.onerror = () => resolve(null);
     reader.readAsArrayBuffer(file);
@@ -714,12 +748,15 @@ function parseExifMetadata(buffer) {
   try {
     const view = new DataView(buffer);
     if (view.getUint16(0) === 0xFFD8) return parseJpegExif(view, buffer);
-    const sig = String.fromCharCode(view.getUint8(4), view.getUint8(5), view.getUint8(6), view.getUint8(7));
+    const sig = String.fromCharCode(
+      view.getUint8(4), view.getUint8(5), view.getUint8(6), view.getUint8(7)
+    );
     if (sig === 'ftyp' || sig === 'heic' || sig === 'mif1') return parseHeicExif(view, buffer);
     const tiffSig = view.getUint16(0, false);
-    if (tiffSig === 0x4949 || tiffSig === 0x4D4D) return parseTiffMetadata(view, tiffSig === 0x4949);
+    if (tiffSig === 0x4949 || tiffSig === 0x4D4D)
+      return parseTiffMetadata(view, tiffSig === 0x4949);
     return null;
-  } catch(e) { return null; }
+  } catch { return null; }
 }
 
 function parseJpegExif(view, buffer) {
@@ -728,11 +765,13 @@ function parseJpegExif(view, buffer) {
     const marker = view.getUint16(offset);
     if (marker === 0xFFE1) {
       const exifStart = offset + 4;
-      const exifSig = String.fromCharCode(view.getUint8(exifStart), view.getUint8(exifStart+1), view.getUint8(exifStart+2), view.getUint8(exifStart+3));
+      const exifSig = String.fromCharCode(
+        view.getUint8(exifStart), view.getUint8(exifStart+1),
+        view.getUint8(exifStart+2), view.getUint8(exifStart+3)
+      );
       if (exifSig === 'Exif') {
         const tiffStart = exifStart + 6;
         const littleEndian = view.getUint16(tiffStart) === 0x4949;
-        // pass a DataView that starts at TIFF header
         return parseTiffMetadata(new DataView(buffer, tiffStart), littleEndian);
       }
     }
@@ -753,7 +792,7 @@ function parseHeicExif(view, buffer) {
       if (tiffStart + 4 >= bytes.length) continue;
       const sub = new DataView(buffer, tiffStart);
       const le = sub.getUint16(0) === 0x4949;
-      try { const meta = parseTiffMetadata(sub, le); if (meta) return meta; } catch(e) {}
+      try { const meta = parseTiffMetadata(sub, le); if (meta) return meta; } catch {}
     }
   }
   return null;
@@ -764,39 +803,52 @@ function parseTiffMetadata(view, littleEndian) {
   const r32 = (o) => view.getUint32(o, littleEndian);
   if (r16(0) !== (littleEndian ? 0x4949 : 0x4D4D)) return null;
   if (r16(2) !== 42) return null;
-  let ifdOffset = r32(4);
-  let gpsIfdOffset = null;
-  let make = null;
-  let model = null;
 
-  // read 0th IFD for Make/Model and GPSInfo pointer
+  const ifdOffset = r32(4);
+  let gpsIfdOffset = null, exifIfdOffset = null;
+  let make = null, model = null, dateTime = null;
+
   if (ifdOffset + 2 > view.byteLength) return null;
   const count0 = r16(ifdOffset);
+
   for (let i = 0; i < count0; i++) {
     const e = ifdOffset + 2 + i * 12;
+    if (e + 12 > view.byteLength) break;
     const tag = r16(e);
-    const type = r16(e + 2);
     const count = r32(e + 4);
     const valOff = e + 8;
-    if (tag === 0x010F) { // Make
-      make = readAsciiValue(view, valOff, count, littleEndian);
-    } else if (tag === 0x0110) { // Model
-      model = readAsciiValue(view, valOff, count, littleEndian);
-    } else if (tag === 0x8825) { // GPSInfo
-      gpsIfdOffset = r32(valOff);
+    if      (tag === 0x010F) make     = readAsciiValue(view, valOff, count, littleEndian);
+    else if (tag === 0x0110) model    = readAsciiValue(view, valOff, count, littleEndian);
+    else if (tag === 0x0132) dateTime = readAsciiValue(view, valOff, count, littleEndian);
+    else if (tag === 0x8769) exifIfdOffset = r32(valOff);
+    else if (tag === 0x8825) gpsIfdOffset  = r32(valOff);
+  }
+
+  // ExifIFD — DateTimeOriginal is more accurate than IFD0 DateTime
+  if (exifIfdOffset && exifIfdOffset + 2 <= view.byteLength) {
+    const exifCount = r16(exifIfdOffset);
+    for (let i = 0; i < exifCount; i++) {
+      const e = exifIfdOffset + 2 + i * 12;
+      if (e + 12 > view.byteLength) break;
+      const tag = r16(e);
+      if (tag === 0x9003) { // DateTimeOriginal
+        dateTime = readAsciiValue(view, e + 8, r32(e + 4), littleEndian);
+        break;
+      }
     }
   }
 
-  // read GPS IFD if present
+  // GPS IFD
   let lat = null, lng = null;
   if (gpsIfdOffset !== null && gpsIfdOffset + 2 <= view.byteLength) {
     const gpsCount = r16(gpsIfdOffset);
     const gps = {};
     for (let i = 0; i < gpsCount; i++) {
       const e = gpsIfdOffset + 2 + i * 12;
+      if (e + 12 > view.byteLength) break;
       const tag = r16(e);
       const valOff = e + 8;
-      if (tag === 1) gps.latRef = String.fromCharCode(view.getUint8(valOff));
+      if      (tag === 1) gps.latRef = String.fromCharCode(view.getUint8(valOff));
       else if (tag === 2) gps.latRat = readRationals(view, r32(valOff), 3, littleEndian);
       else if (tag === 3) gps.lngRef = String.fromCharCode(view.getUint8(valOff));
       else if (tag === 4) gps.lngRat = readRationals(view, r32(valOff), 3, littleEndian);
@@ -806,20 +858,19 @@ function parseTiffMetadata(view, littleEndian) {
       lng = rationalsToDecimal(gps.lngRat);
       if (gps.latRef === 'S') lat = -lat;
       if (gps.lngRef === 'W') lng = -lng;
-      // Note: (0,0) is valid coord; do not drop automatically
     }
   }
 
-  if (lat === null && lng === null && !make && !model) return null;
+  if (lat === null && lng === null && !make && !model && !dateTime) return null;
   const out = {};
   if (lat !== null && lng !== null) { out.lat = lat; out.lng = lng; }
-  if (make) out.make = make;
-  if (model) out.model = model;
+  if (make)     out.make     = make;
+  if (model)    out.model    = model;
+  if (dateTime) out.dateTime = dateTime;
   return out;
 }
 
 function readAsciiValue(view, valOff, count, le) {
-  // type = ASCII (2). If count <= 4, the value is stored directly in valOff..valOff+3
   try {
     if (count <= 4) {
       let s = '';
@@ -828,28 +879,25 @@ function readAsciiValue(view, valOff, count, le) {
         if (c === 0) break;
         s += String.fromCharCode(c);
       }
-      return s.trim();
-    } else {
-      const off = view.getUint32(valOff, le);
-      let s = '';
-      for (let i = 0; i < count; i++) {
-        const pos = off + i;
-        if (pos >= view.byteLength) break;
-        const c = view.getUint8(pos);
-        if (c === 0) break;
-        s += String.fromCharCode(c);
-      }
-      return s.trim();
+      return s.trim() || null;
     }
-  } catch (e) {
-    return null;
-  }
+    const off = view.getUint32(valOff, le);
+    let s = '';
+    for (let i = 0; i < count; i++) {
+      const pos = off + i;
+      if (pos >= view.byteLength) break;
+      const c = view.getUint8(pos);
+      if (c === 0) break;
+      s += String.fromCharCode(c);
+    }
+    return s.trim() || null;
+  } catch { return null; }
 }
 
 function readRationals(view, offset, count, le) {
   const arr = [];
   for (let i = 0; i < count; i++) {
-    const num = view.getUint32(offset + i * 8, le);
+    const num = view.getUint32(offset + i * 8,     le);
     const den = view.getUint32(offset + i * 8 + 4, le);
     arr.push([num, den]);
   }
@@ -869,32 +917,75 @@ function buildStandardPreview(file) {
 }
 
 async function buildHeicPreview(file) {
+  const img = document.getElementById('preview');
+  const overlay = document.getElementById('heicConverting');
+  overlay.style.display = 'flex';
+
+  // Strategy 1: try native browser decode first (Safari / newer Chrome on macOS)
+  const nativeOk = await tryNativePreview(file, img);
+  if (nativeOk) { overlay.style.display = 'none'; return; }
+
+  // Strategy 2: heic2any with reduced quality for speed
   try {
-    const converted = await heic2any({ blob: file, toType: 'image/jpeg', quality: 0.75 });
+    const converted = await heic2any({ blob: file, toType: 'image/jpeg', quality: 0.5 });
     const blob = Array.isArray(converted) ? converted[0] : converted;
     const url = URL.createObjectURL(blob);
-    const img = document.getElementById('preview');
-    img.onload = () => { URL.revokeObjectURL(url); img.onload = null; };
-    img.src = url;
-  } catch(e) {
-    document.getElementById('preview').src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="640" height="200"><rect width="640" height="200" fill="%23161b22"/><text x="320" y="110" text-anchor="middle" fill="%238b949e" font-size="16" font-family="sans-serif">Không thể xem trước HEIC — tọa độ vẫn được đọc</text></svg>';
+    await new Promise((resolve) => {
+      img.onload = () => { URL.revokeObjectURL(url); img.onload = null; resolve(); };
+      img.onerror = () => { img.onload = null; img.onerror = null; resolve(); };
+      img.src = url;
+    });
+    overlay.style.display = 'none';
+    return;
+  } catch (e) {
+    console.warn('heic2any failed:', e);
   }
+
+  // Strategy 3: show friendly placeholder
+  overlay.style.display = 'none';
+  img.src = 'data:image/svg+xml,' + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="160">` +
+    `<rect width="640" height="160" fill="#161b22"/>` +
+    `<text x="320" y="68" text-anchor="middle" fill="#8b949e" font-size="14" font-family="sans-serif">Không thể xem trước HEIC trên trình duyệt này</text>` +
+    `<text x="320" y="96" text-anchor="middle" fill="#3fb950" font-size="12" font-family="sans-serif">✓ Tọa độ GPS và metadata vẫn được đọc bình thường</text>` +
+    `</svg>`
+  );
 }
 
-// ─── Reverse Geocoding (Nominatim) ────────────────────────────────────────────
+function tryNativePreview(file, img) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const timeout = setTimeout(() => {
+      img.src = '';
+      URL.revokeObjectURL(url);
+      resolve(false);
+    }, 3000); // give browser 3s to decode natively
+    img.onload = () => {
+      clearTimeout(timeout);
+      img.onload = null; img.onerror = null;
+      // Don't revoke yet — img is still displaying it
+      resolve(true);
+    };
+    img.onerror = () => {
+      clearTimeout(timeout);
+      img.onload = null; img.onerror = null;
+      URL.revokeObjectURL(url);
+      resolve(false);
+    };
+    img.src = url;
+  });
+}
+
+// ─── Reverse geocoding ────────────────────────────────────────────────────────
 async function fetchAddress(lat, lng) {
   try {
-    // optional: add &email=you@example.com to be a polite client for Nominatim
-    const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&addressdetails=1&accept-language=vi`;
     if (addressAbortController) addressAbortController.abort();
     addressAbortController = new AbortController();
+    const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&addressdetails=1&accept-language=vi`;
     const response = await fetch(url, { signal: addressAbortController.signal });
     if (!response.ok) throw new Error('HTTP ' + response.status);
     const data = await response.json();
-    if (data && data.display_name) {
-      return data.display_name;
-    }
-    return null;
+    return data?.display_name || null;
   } catch (err) {
     if (err.name === 'AbortError') return null;
     console.warn('Reverse geocoding failed:', err);
@@ -914,57 +1005,40 @@ function populateGPS(lat, lng) {
   document.getElementById('coordText').onclick = copyCoords;
 
   document.getElementById('btnGoogle').href = `https://www.google.com/maps?q=${lat},${lng}`;
-  document.getElementById('btnApple').href = `https://maps.apple.com/?ll=${lat},${lng}&q=Vị+trí+ảnh`;
+  document.getElementById('btnApple').href  = `https://maps.apple.com/?ll=${lat},${lng}&q=Vị+trí+ảnh`;
 
   document.getElementById('gps-section').style.display = 'block';
 
-  // Init map after a short delay to ensure container is visible
   setTimeout(() => initMap(lat, lng), 80);
 
-  // Show address section and start fetching
+  // Address
   const addrSection = document.getElementById('addressSection');
-  const addrText = document.getElementById('addressText');
+  const addrText    = document.getElementById('addressText');
   addrSection.style.display = 'block';
   addrText.innerHTML = '<span class="address-loading">Đang tra cứu địa chỉ...</span>';
+
+  const updatePopup = (html) => {
+    if (currentMarker) currentMarker.setPopupContent(html).openPopup();
+  };
 
   fetchAddress(lat, lng).then(address => {
     if (address) {
       addrText.textContent = address;
-      // Update marker popup if map exists — only show address
-      if (currentMarker) {
-        currentMarker.setPopupContent(
-          `<div style="font-family:monospace;font-size:12px;color:#333;line-height:1.6">
-            <strong style="font-size:13px">📍 Vị trí ảnh</strong><br>
-            <span style="color:#555;">${address.replace(/,/g, ',<br>')}</span>
-          </div>`
-        ).openPopup();
-      }
+      updatePopup(
+        `<div style="font-family:monospace;font-size:12px;color:#333;line-height:1.6">` +
+        `<strong style="font-size:13px">📍 Vị trí ảnh</strong><br>` +
+        `<span style="color:#555;">${address.replace(/,/g, ',<br>')}</span></div>`
+      );
     } else {
       addrText.innerHTML = '<span style="color:var(--muted);">Không thể tra cứu địa chỉ (lỗi mạng hoặc vượt giới hạn).</span>';
-      if (currentMarker) {
-        currentMarker.setPopupContent(
-          `<div style="font-family:monospace;font-size:12px;color:#333;line-height:1.6">
-            <strong style="font-size:13px">📍 Vị trí ảnh</strong><br>
-            <span style="color:var(--muted);">Không thể tra cứu địa chỉ.</span>
-          </div>`
-        );
-      }
+      updatePopup(`<div style="font-family:monospace;font-size:12px;color:#333"><strong>📍 Vị trí ảnh</strong><br><span style="color:#888">Không thể tra cứu địa chỉ.</span></div>`);
     }
   }).catch(() => {
     addrText.innerHTML = '<span style="color:var(--muted);">Không thể tra cứu địa chỉ.</span>';
-    if (currentMarker) {
-      currentMarker.setPopupContent(
-        `<div style="font-family:monospace;font-size:12px;color:#333;line-height:1.6">
-          <strong style="font-size:13px">📍 Vị trí ảnh</strong><br>
-          <span style="color:var(--muted);">Không thể tra cứu địa chỉ.</span>
-        </div>`
-      );
-    }
   });
 }
 
 // ─── Leaflet map ──────────────────────────────────────────────────────────────
-// popup will initially show "Đang tra cứu địa chỉ..." (no Lat/Lng lines)
 function addPulseMarker(lat, lng) {
   const icon = L.divIcon({
     className: '',
@@ -973,28 +1047,21 @@ function addPulseMarker(lat, lng) {
     iconAnchor: [10, 10],
     popupAnchor: [0, -14]
   });
-
   const marker = L.marker([lat, lng], { icon }).addTo(leafletMap);
   marker.bindPopup(
-    `<div style="font-family:monospace;font-size:12px;color:#333;line-height:1.6">
-      <strong style="font-size:13px">📍 Vị trí ảnh</strong><br>
-      <span class="address-loading-popup" style="color:#555;">Đang tra cứu địa chỉ...</span>
-    </div>`,
+    `<div style="font-family:monospace;font-size:12px;color:#333;line-height:1.6">` +
+    `<strong style="font-size:13px">📍 Vị trí ảnh</strong><br>` +
+    `<span style="color:#555;">Đang tra cứu địa chỉ...</span></div>`,
     { maxWidth: 300 }
   ).openPopup();
-
   return marker;
 }
 
 function initMap(lat, lng) {
-  const container = document.getElementById('map-container');
-  container.classList.add('visible');
-
-  // Show layer switch
+  document.getElementById('map-container').classList.add('visible');
   document.getElementById('layerSwitch').style.display = 'flex';
 
   if (leafletMap) {
-    // Already initialised — just update marker & view
     if (currentMarker) leafletMap.removeLayer(currentMarker);
     currentMarker = addPulseMarker(lat, lng);
     leafletMap.setView([lat, lng], 17);
@@ -1002,34 +1069,23 @@ function initMap(lat, lng) {
     return;
   }
 
-  leafletMap = L.map('leaflet-map', {
-    center: [lat, lng],
-    zoom: 17,
-    zoomControl: true,
-    attributionControl: true
-  });
+  leafletMap = L.map('leaflet-map', { center: [lat, lng], zoom: 17 });
 
-  // Add satellite tile (default)
   satelliteLayer = L.tileLayer(TILES.satellite.url, {
-    attribution: TILES.satellite.attribution,
-    maxZoom: 19
+    attribution: TILES.satellite.attribution, maxZoom: 19
   }).addTo(leafletMap);
 
   streetLayer = L.tileLayer(TILES.street.url, {
-    attribution: TILES.street.attribution,
-    maxZoom: 19
+    attribution: TILES.street.attribution, maxZoom: 19
   });
 
   activeLayer = 'satellite';
   updateLayerButtons();
-
   currentMarker = addPulseMarker(lat, lng);
 }
 
 function switchLayer(type) {
-  if (!leafletMap) return;
-  if (type === activeLayer) return;
-
+  if (!leafletMap || type === activeLayer) return;
   if (type === 'satellite') {
     leafletMap.removeLayer(streetLayer);
     satelliteLayer.addTo(leafletMap);
@@ -1039,34 +1095,30 @@ function switchLayer(type) {
     streetLayer.addTo(leafletMap);
     activeLayer = 'street';
   }
-
   updateLayerButtons();
 }
 
 function updateLayerButtons() {
   document.getElementById('btnSatellite').classList.toggle('active', activeLayer === 'satellite');
-  document.getElementById('btnStreet').classList.toggle('active', activeLayer === 'street');
+  document.getElementById('btnStreet').classList.toggle('active',    activeLayer === 'street');
 }
 
 function toggleMap() {
   mapVisible = !mapVisible;
   const container = document.getElementById('map-container');
-  const btn = document.getElementById('mapToggleBtn');
-  const icon = document.getElementById('mapToggleIcon');
-  const text = document.getElementById('mapToggleText');
+  const btn        = document.getElementById('mapToggleBtn');
+  const text       = document.getElementById('mapToggleText');
   const layerSwitch = document.getElementById('layerSwitch');
 
   if (mapVisible) {
     container.classList.add('visible');
     btn.classList.add('active');
-    icon.textContent = '🗺️';
     text.textContent = 'Ẩn bản đồ';
     layerSwitch.style.display = 'flex';
     setTimeout(() => leafletMap && leafletMap.invalidateSize(), 50);
   } else {
     container.classList.remove('visible');
     btn.classList.remove('active');
-    icon.textContent = '🗺️';
     text.textContent = 'Hiện bản đồ';
     layerSwitch.style.display = 'none';
   }
@@ -1079,10 +1131,7 @@ function copyCoords() {
     const btn = document.getElementById('btnCopy');
     btn.textContent = '✅ Đã sao chép';
     btn.classList.add('copied');
-    setTimeout(() => {
-      btn.textContent = '📋 Sao chép';
-      btn.classList.remove('copied');
-    }, 2000);
+    setTimeout(() => { btn.textContent = '📋 Sao chép'; btn.classList.remove('copied'); }, 2000);
   }).catch(() => {
     const ta = document.createElement('textarea');
     ta.value = text;
@@ -1094,62 +1143,72 @@ function copyCoords() {
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
+function formatExifDate(exifStr) {
+  // EXIF: "2024:03:15 14:30:22"
+  try {
+    const [datePart, timePart] = exifStr.split(' ');
+    const [y, m, d] = datePart.split(':');
+    return `${d}/${m}/${y}  ${timePart}`;
+  } catch { return exifStr; }
+}
+
 function resetUI() {
   currentLat = currentLng = null;
   mapVisible = true;
   activeLayer = 'satellite';
 
-  document.getElementById('result').style.display = 'none';
+  document.getElementById('result').style.display     = 'none';
   document.getElementById('gps-section').style.display = 'none';
-  document.getElementById('no-gps').style.display = 'none';
+  document.getElementById('no-gps').style.display     = 'none';
   document.getElementById('no-gps').querySelector('strong').textContent = '⚠️ Không tìm thấy dữ liệu GPS trong ảnh này';
-  document.getElementById('no-gps').querySelector('.hint').textContent = 'Ảnh không chứa thông tin vị trí. Đây là các lý do phổ biến:';
-  document.getElementById('lat').textContent = '—';
-  document.getElementById('lng').textContent = '—';
-  document.getElementById('coordText').textContent = '';
-  document.getElementById('preview').src = '';
-  document.getElementById('btnCopy').textContent = '📋 Sao chép';
+  document.getElementById('no-gps').querySelector('.hint').textContent  = 'Ảnh không chứa thông tin vị trí. Đây là các lý do phổ biến:';
+  document.getElementById('lat').textContent          = '—';
+  document.getElementById('lng').textContent          = '—';
+  document.getElementById('coordText').textContent    = '';
+  document.getElementById('preview').src              = '';
+  document.getElementById('btnCopy').textContent      = '📋 Sao chép';
   document.getElementById('btnCopy').classList.remove('copied');
-  document.getElementById('btnGoogle').href = '#';
-  document.getElementById('btnApple').href = '#';
+  document.getElementById('btnGoogle').href           = '#';
+  document.getElementById('btnApple').href            = '#';
   document.getElementById('map-container').classList.remove('visible');
-  document.getElementById('layerSwitch').style.display = 'none';
+  document.getElementById('layerSwitch').style.display    = 'none';
   document.getElementById('mapToggleBtn').classList.add('active');
-  document.getElementById('mapToggleText').textContent = 'Ẩn bản đồ';
+  document.getElementById('mapToggleText').textContent    = 'Ẩn bản đồ';
+  document.getElementById('heicConverting').style.display = 'none';
 
-  // Hide address
-  const addrSection = document.getElementById('addressSection');
-  addrSection.style.display = 'none';
-  document.getElementById('addressText').innerHTML = '';
+  // Meta row
+  document.getElementById('metaRow').style.display      = 'none';
+  document.getElementById('deviceItem').style.display   = 'none';
+  document.getElementById('datetimeItem').style.display = 'none';
+  document.getElementById('metaDivider').style.display  = 'none';
+  document.getElementById('cameraText').textContent     = '';
+  document.getElementById('datetimeText').textContent   = '';
 
-  // Hide camera info
-  document.getElementById('camera-info').style.display = 'none';
-  document.getElementById('cameraText').textContent = '';
+  // Address
+  document.getElementById('addressSection').style.display = 'none';
+  document.getElementById('addressText').innerHTML         = '';
 
-  // Destroy existing map so it re-creates cleanly for new photo
+  // Destroy map
   if (leafletMap) {
     leafletMap.remove();
-    leafletMap = null;
-    currentMarker = null;
-    satelliteLayer = null;
-    streetLayer = null;
+    leafletMap = currentMarker = satelliteLayer = streetLayer = null;
   }
 
-  // Abort in-flight reverse-geocoding
+  // Cancel geocoding
   if (addressAbortController) {
-    try { addressAbortController.abort(); } catch(e) {}
+    try { addressAbortController.abort(); } catch {}
     addressAbortController = null;
   }
 }
 
 function showLoading(v) {
-  document.getElementById('loading').style.display = v ? 'block' : 'none';
-  dropZone.style.display = v ? 'none' : 'block';
+  document.getElementById('loading').style.display  = v ? 'block' : 'none';
+  document.getElementById('dropZone').style.display = v ? 'none'  : 'block';
 }
 
 function formatSize(bytes) {
-  if (bytes < 1024) return bytes + ' B';
-  if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB';
+  if (bytes < 1024)       return bytes + ' B';
+  if (bytes < 1024*1024)  return (bytes/1024).toFixed(1) + ' KB';
   return (bytes/1024/1024).toFixed(1) + ' MB';
 }
 </script>
