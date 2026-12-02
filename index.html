@@ -181,12 +181,39 @@
     text-transform: uppercase;
   }
 
+  /* ===== LOADING + PROGRESS BAR ===== */
   #loading {
     display: none;
-    padding: 32px;
+    width: 100%;
+    max-width: 640px;
+    padding: 32px 24px;
     color: var(--muted);
     font-size: .9rem;
     text-align: center;
+  }
+
+  .loading-text {
+    margin-top: 12px;
+    margin-bottom: 14px;
+    font-size: .88rem;
+    color: var(--muted);
+    transition: color .2s ease;
+  }
+
+  .progress-wrap {
+    width: 100%;
+    height: 6px;
+    background: var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--accent), #1f6feb);
+    border-radius: 999px;
+    transition: width .28s ease;
   }
 
   .spinner,
@@ -198,7 +225,7 @@
   .spinner {
     width: 28px;
     height: 28px;
-    margin: 0 auto 12px;
+    margin: 0 auto;
     border: 3px solid var(--border);
     border-top-color: var(--accent);
   }
@@ -214,6 +241,40 @@
     to { transform: rotate(360deg); }
   }
 
+  /* ===== TOAST ===== */
+  .toast {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    padding: 12px 22px;
+    border: 1px solid var(--accent2);
+    border-radius: 10px;
+    color: #e6ffed;
+    background: #1b3d2a;
+    font-size: .9rem;
+    font-weight: 500;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
+    transform: translateX(-50%) translateY(-140%);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 9999;
+    transition: transform .35s ease, opacity .35s ease;
+    max-width: calc(100vw - 32px);
+    text-align: center;
+  }
+
+  .toast.show {
+    transform: translateX(-50%) translateY(0);
+    opacity: 1;
+  }
+
+  .toast.error {
+    border-color: var(--warn);
+    color: #ffe0d8;
+    background: #2a1a1a;
+  }
+
+  /* ===== RESULT ===== */
   #result {
     display: none;
     width: 100%;
@@ -240,6 +301,7 @@
     width: 100%;
     max-height: 320px;
     object-fit: contain;
+    image-orientation: from-image;
   }
 
   .heic-converting {
@@ -525,7 +587,6 @@
     filter: blur(1px);
   }
 
-  /* Nhãn xanh dịu, ghim đỏ vẫn được giữ nguyên */
   .photo-location-label {
     padding: 6px 9px !important;
     border: 1px solid rgba(77, 126, 164, .75) !important;
@@ -567,7 +628,6 @@
     background: #1c2128 !important;
   }
 
-  /* Hai nút bản đồ riêng, dịu màu và không dính nhau */
   .map-btns {
     display: grid;
     grid-template-columns: 1fr;
@@ -678,6 +738,11 @@
     .photo-location-label {
       font-size: 11px !important;
     }
+
+    .toast {
+      font-size: .82rem;
+      padding: 10px 16px;
+    }
   }
 </style>
 </head>
@@ -734,9 +799,13 @@
   <span class="badge">WebP</span>
 </div>
 
+<!-- ===== LOADING có thanh tiến trình ===== -->
 <div id="loading">
   <div class="spinner"></div>
-  Đang đọc dữ liệu ảnh…
+  <div class="loading-text" id="loadingText">Đang đọc dữ liệu ảnh…</div>
+  <div class="progress-wrap">
+    <div class="progress-bar" id="progressBar"></div>
+  </div>
 </div>
 
 <div id="result">
@@ -875,6 +944,9 @@
   </div>
 </div>
 
+<!-- ===== TOAST thông báo ===== -->
+<div class="toast" id="toast"></div>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/heic2any/0.0.4/heic2any.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exifr/dist/full.umd.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
@@ -896,11 +968,20 @@ let addressAbortController = null;
 let fileLoadToken = 0;
 let addressLoadToken = 0;
 
+/* ===== Progress & Toast state ===== */
+let progressTimer = null;
+let progressValue = 0;
+let toastTimer = null;
+
 const dropZone = document.getElementById("dropZone");
 const fileInput = document.getElementById("fileInput");
 
 const resultEl = document.getElementById("result");
 const loadingEl = document.getElementById("loading");
+const loadingTextEl = document.getElementById("loadingText");
+const progressBarEl = document.getElementById("progressBar");
+
+const toastEl = document.getElementById("toast");
 
 const previewEl = document.getElementById("preview");
 const heicConvertingEl = document.getElementById("heicConverting");
@@ -972,11 +1053,83 @@ btnCopy.addEventListener("click", copyCoords);
 coordTextEl.addEventListener("click", copyCoords);
 mapToggleBtn.addEventListener("click", toggleMap);
 
+/* ====== PROGRESS BAR ====== */
+function startProgress() {
+  clearInterval(progressTimer);
+  progressValue = 0;
+
+  progressBarEl.style.width = "0%";
+  loadingTextEl.textContent = "Đang đọc dữ liệu ảnh…";
+  loadingTextEl.style.color = "var(--muted)";
+
+  progressTimer = setInterval(() => {
+    if (progressValue < 30) progressValue += 4;
+    else if (progressValue < 60) progressValue += 2;
+    else if (progressValue < 85) progressValue += 1;
+    else if (progressValue < 93) progressValue += 0.4;
+    else return;
+
+    progressBarEl.style.width = progressValue + "%";
+  }, 130);
+}
+
+function finishProgress(success) {
+  clearInterval(progressTimer);
+  progressBarEl.style.width = "100%";
+
+  if (success) {
+    loadingTextEl.textContent = "✅ Đã đọc thành công!";
+    loadingTextEl.style.color = "var(--accent2)";
+  } else {
+    loadingTextEl.textContent = "❌ Đọc file thất bại";
+    loadingTextEl.style.color = "var(--warn)";
+  }
+}
+
+/* ====== TOAST ====== */
+function showToast(message, isError) {
+  toastEl.textContent = message;
+  toastEl.classList.toggle("error", Boolean(isError));
+  toastEl.classList.add("show");
+
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toastEl.classList.remove("show");
+  }, 3200);
+}
+
+function hideToast() {
+  clearTimeout(toastTimer);
+  toastEl.classList.remove("show");
+}
+
+/* ====== AUTO SCROLL TỚI BẢN ĐỒ ====== */
+function scrollToMap(token) {
+  // đợi layout ổn định rồi cuộn
+  setTimeout(() => {
+    if (token !== fileLoadToken) return;
+    const mapEl = document.getElementById("map-container");
+    if (!mapEl) return;
+
+    mapEl.scrollIntoView({ behavior: "smooth", block: "center" });
+
+    // sau khi cuộn xong, đảm bảo Leaflet đo lại kích thước
+    setTimeout(() => {
+      if (token === fileLoadToken && leafletMap) {
+        try { leafletMap.invalidateSize(); } catch {}
+      }
+    }, 650);
+  }, 350);
+}
+
+/* ====== HANDLE FILE ====== */
 async function handleFile(file) {
   const token = ++fileLoadToken;
 
+  hideToast();
   resetUI();
   showLoading(true);
+  startProgress();
 
   const extension = getExtension(file.name);
   const isHeic = isHeicFile(file);
@@ -989,6 +1142,16 @@ async function handleFile(file) {
 
   try {
     const metadata = await readMetadata(file);
+
+    if (token !== fileLoadToken) {
+      return;
+    }
+
+    // Đọc xong → đẩy thanh lên 100%
+    finishProgress(true);
+
+    // Cho người dùng kịp thấy 100% trước khi ẩn
+    await new Promise((resolve) => setTimeout(resolve, 280));
 
     if (token !== fileLoadToken) {
       return;
@@ -1010,8 +1173,12 @@ async function handleFile(file) {
       currentLng = metadata.lng;
 
       populateGPS(metadata.lat, metadata.lng, token);
+
+      showToast("✅ Đã đọc ảnh thành công — tìm thấy vị trí GPS!");
+      scrollToMap(token);
     } else {
       noGpsEl.style.display = "block";
+      showToast("✅ Đã đọc ảnh thành công (không có dữ liệu GPS)");
     }
 
   } catch (error) {
@@ -1020,6 +1187,13 @@ async function handleFile(file) {
     }
 
     console.error(error);
+
+    finishProgress(false);
+    await new Promise((resolve) => setTimeout(resolve, 280));
+
+    if (token !== fileLoadToken) {
+      return;
+    }
 
     showLoading(false);
     resultEl.style.display = "block";
@@ -1031,6 +1205,8 @@ async function handleFile(file) {
     noGpsEl.querySelector(".hint").textContent =
       error?.message ||
       "File có thể bị lỗi hoặc định dạng chưa được hỗ trợ.";
+
+    showToast("❌ Không thể đọc file ảnh", true);
   }
 }
 
@@ -1244,6 +1420,7 @@ function tryNativePreview(file, token) {
     const tempImage = new Image();
 
     const timeout = setTimeout(() => {
+      tempImage.onload = tempImage.onerror = null;
       try {
         URL.revokeObjectURL(url);
       } catch {}
@@ -1752,6 +1929,13 @@ function resetUI() {
   mapVisible = true;
   addressLoadToken++;
 
+  // reset progress bar về 0
+  clearInterval(progressTimer);
+  progressValue = 0;
+  progressBarEl.style.width = "0%";
+  loadingTextEl.textContent = "Đang đọc dữ liệu ảnh…";
+  loadingTextEl.style.color = "var(--muted)";
+
   if (addressAbortController) {
     try {
       addressAbortController.abort();
@@ -1776,6 +1960,8 @@ function resetUI() {
   lngEl.textContent = "—";
   coordTextEl.textContent = "";
 
+  previewEl.onload = null;
+  previewEl.onerror = null;
   previewEl.removeAttribute("src");
 
   btnCopy.textContent = "📋 Sao chép";
@@ -1908,6 +2094,8 @@ function formatDateObject(date) {
 
 window.addEventListener("pagehide", () => {
   clearPreviewUrl();
+  clearInterval(progressTimer);
+  clearTimeout(toastTimer);
 
   if (addressAbortController) {
     try {
